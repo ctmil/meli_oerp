@@ -90,6 +90,7 @@ MELI_SHIP_COMPANY_OK_NOTE = "Companias Coinciden OK, Carrier, Servicio de envio 
 MELI_SHIP_NO_CARRIER_NOTE = "Sin servicio de envio o carrier."
 from .meli_util import meli_instance_url, meli_instance_session
 from .receiver_cost import receiver_buyer_cost, seller_collected_shipping, pack_receiver_cost, receiver_gross_cost
+from .receiver_cost import sender_seller_cost, seller_cost_from_senders
 
 #
 #     https://www.odoo.com/fr_FR/forum/aide-1/question/solved-call-report-and-save-result-to-attachment-133244
@@ -822,6 +823,33 @@ class mercadolibre_shipment(models.Model):
             if found:
                 return found
         return product_obj
+
+    def _meli_fill_seller_cost_from_senders( self, order, senders_cost ):
+        """[26.483] shipping_seller_cost desde /shipments/{id}/costs senders[].cost.
+
+        Hasta 26.482 salia SOLO de los cargos de envio del cobro MP; en ciertas ventas ML no los pone
+        ahi y el seller cost quedaba en 0 (margen mal). Sin red: `senders_cost` viene del /costs que
+        fetch_shipment ya bajo. El cobro manda: si alguna orden ML del envio (pack) ya trae cargo de
+        envio del cobro, la orden no se toca (coinciden; nunca se suman). Nunca pisa valores > 0.
+        Venta: si quedo en 0 (el cobro de otra orden del pack la reescribe), toma la del envio."""
+        for shipment in self:
+            if not order:
+                continue
+            ship_id = order.shipping_id or shipment.shipping_id
+            dom = [('shipping_id', '=', ship_id)] if ship_id else [('id', '=', order.id)]
+            if order.company_id:
+                dom.append(('company_id', '=', order.company_id.id))
+            pay_cost = sum((self.env['mercadolibre.orders'].search(dom) | order).mapped('shipping_seller_cost'))
+            value = seller_cost_from_senders(pay_cost, senders_cost)
+            if value is not None:
+                order.shipping_seller_cost = value
+                if not shipment.shipping_seller_cost:
+                    shipment.shipping_seller_cost = value
+                _logger.info("MELI: seller cost de envio %s desde /costs senders: %.2f (el cobro no trae cargo de envio)",
+                             ship_id, value)
+            sorder = shipment.sale_order or order.sale_order
+            if sorder and not sorder.meli_shipping_seller_cost and shipment.shipping_seller_cost:
+                sorder.meli_shipping_seller_cost = shipment.shipping_seller_cost
 
     def _update_sale_order_shipping_info( self, order, meli=None, config=None ):
 
@@ -1574,6 +1602,8 @@ class mercadolibre_shipment(models.Model):
                                     if config and 'mercadolibre_seller_id' in config._fields else None)
                     ship_json['receiver_cost'] = self._meli_pack_receiver_cost(meli, ship_id, rcosts,
                                                                                seller_id=_ship_seller)
+                    # [26.483] lo que ML le cobra al VENDEDOR, del mismo /costs (sin red extra).
+                    ship_json['senders_cost'] = sender_seller_cost(rcosts, seller_id=_ship_seller)
 
                 seller_id = None
                 if config.mercadolibre_seller_user:
@@ -2226,6 +2256,9 @@ class mercadolibre_shipment(models.Model):
             # causing _update_sale_order_shipping_info to use shipping_seller_cost=0.
             if order and order.shipping_seller_cost:
                 shipment.shipping_seller_cost = order.shipping_seller_cost
+
+            # [26.483] el cobro no trajo el cargo de envio -> senders[].cost de /costs.
+            shipment._meli_fill_seller_cost_from_senders( order, (ship_json or {}).get('senders_cost') )
 
             shipment._update_sale_order_shipping_info( order, meli=meli, config=config )
 
