@@ -149,3 +149,46 @@ def shipping_missing_in_paid(buyer, paid, total, coupon, payment_shipping, n_ord
     if in_paid >= buyer - 1.0:
         return 0.0
     return buyer
+
+
+# [26.483, un cliente, 3-dic-2026] Lo que ML le COBRA AL VENDEDOR por el envio. Hasta 26.482
+# meli_shipping_seller_cost salia SOLO de los cargos del cobro MP (charges_details type=shipping /
+# shp_fulfillment / shp_cross_docking). En ciertas ventas ML no pone ese cargo en el cobro (ni guardado
+# ni consultado en vivo), pero si en /shipments/{id}/costs -> senders[].cost (caso testigo: envio
+# <shipping_id>, senders.cost 74.50, cobro sin cargo de envio). Donde estan los dos, coinciden
+# (control positivo: 281.5 y 451.5): el del cobro manda y NUNCA se suman.
+def sender_seller_cost(rcosts, seller_id=None):
+    """senders[].cost de /shipments/{id}/costs (>= 0).
+
+    Con seller_id, solo la entrada de ese vendedor (una entrada sin user_id cuenta). Sin seller_id,
+    la suma de senders. Envio compartido (comprador + vendedor): es SOLO la parte del vendedor
+    (ej. 32 sobre un flete de 141 con receiver.cost 109)."""
+    senders = (isinstance(rcosts, dict) and rcosts.get('senders')) or []
+    if not isinstance(senders, list):
+        return 0.0
+    total = 0.0
+    for snd in senders:
+        if not isinstance(snd, dict):
+            continue
+        uid = snd.get('user_id')
+        if seller_id and uid not in (None, '') and str(uid) != str(seller_id):
+            continue
+        try:
+            total += float(snd.get('cost') or 0.0)
+        except (TypeError, ValueError):
+            continue
+    return max(total, 0.0)
+
+
+def seller_cost_from_senders(payment_cost, senders_cost):
+    """Valor a escribir en shipping_seller_cost desde /costs, o None si no corresponde tocarlo.
+
+    - El cobro MP ya trae cargo de envio (> 0) -> None: manda el cobro (no se suma ni se pisa).
+    - El cobro no lo trae y senders.cost > 0 -> senders.cost.
+    - Ninguno -> None (envio a cargo del comprador o sin cargo: 0 es correcto)."""
+    if float(payment_cost or 0.0) > 0.0:
+        return None
+    senders_cost = float(senders_cost or 0.0)
+    if senders_cost <= 0.0:
+        return None
+    return senders_cost
