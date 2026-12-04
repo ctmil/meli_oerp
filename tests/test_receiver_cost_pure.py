@@ -251,5 +251,44 @@ class TestFleteCobradoPorElVendedor(unittest.TestCase):
         self.assertAlmostEqual(despues, 102089.0, places=2)
 
 
+# [26.483, un cliente] /shipments/{id}/costs reales medidos en prod (READ-ONLY, 3-dic-2026).
+SELLER_A, SELLER_B = 570653808, 570653809
+COSTS_TESTIGO = {"gross_amount": 255, "receiver": {"cost": 0},  # venta pack cross_docking, cobro MP sin cargo de envio
+                 "senders": [{"user_id": SELLER_A, "cost": 74.5, "save": 74.5, "compensation": 0}]}
+COSTS_COMPARTIDO = {"gross_amount": 173, "receiver": {"cost": 109},  # flete 141: comprador 109, vendedor 32
+                    "senders": [{"user_id": SELLER_A, "cost": 32, "save": 32, "compensation": 0}]}
+COSTS_CONTROL = {"gross_amount": 1734, "receiver": {"cost": 0},  # el cobro trae shp_cross_docking 451.5
+                     "senders": [{"user_id": SELLER_B, "cost": 451.5, "save": 451.5, "compensation": 0}]}
+
+
+class TestSenderSellerCost(unittest.TestCase):
+
+    def test_testigo_74_50(self):
+        snd = rc.sender_seller_cost(COSTS_TESTIGO, seller_id=SELLER_A)
+        self.assertAlmostEqual(snd, 74.5, places=2)
+        # el cobro MP no trae cargo de envio (0) -> 74.50
+        self.assertAlmostEqual(rc.seller_cost_from_senders(0.0, snd), 74.5, places=2)
+
+    def test_envio_compartido_solo_parte_del_vendedor(self):
+        self.assertAlmostEqual(rc.sender_seller_cost(COSTS_COMPARTIDO, seller_id=SELLER_A), 32.0, places=2)
+
+    def test_control_positivo_no_se_suma(self):
+        snd = rc.sender_seller_cost(COSTS_CONTROL, seller_id=SELLER_B)
+        self.assertAlmostEqual(snd, 451.5, places=2)
+        self.assertIsNone(rc.seller_cost_from_senders(451.5, snd))  # manda el cobro, sin sumar
+
+    def test_otro_vendedor_no_cuenta(self):
+        self.assertEqual(rc.sender_seller_cost(COSTS_TESTIGO, seller_id=SELLER_B), 0.0)
+
+    def test_sin_seller_id_suma_senders(self):
+        self.assertAlmostEqual(rc.sender_seller_cost(COSTS_TESTIGO), 74.5, places=2)
+
+    def test_comprador_paga_o_sin_datos(self):
+        self.assertIsNone(rc.seller_cost_from_senders(0.0, 0.0))
+        self.assertEqual(rc.sender_seller_cost({"receiver": {"cost": 250}, "senders": [{"user_id": SELLER_A, "cost": 0}]}, SELLER_A), 0.0)
+        for basura in (None, {}, {"algo": True}, {"senders": None}, {"senders": "x"}, {"senders": [None, {"cost": "n/a"}]}):
+            self.assertEqual(rc.sender_seller_cost(basura, SELLER_A), 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()

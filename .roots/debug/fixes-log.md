@@ -2,6 +2,16 @@
 
 > Historial de correcciones implementadas.
 
+## 26.483 (4-dic-2026) — Shipping Seller Cost en 0 cuando el cobro MP no trae el cargo de envío
+- **Síntoma:** margen de ventas ML sin el flete; `meli_shipping_seller_cost` = 0 con «Costo por envío −74.50» en ML.
+- **Causa:** el seller cost salía sólo de `charges_details` del cobro MP. ML a veces no informa ahí el cargo, pero sí en
+  `/shipments/{id}/costs` → `senders[].cost` (que `fetch_shipment` ya bajaba y no usaba). Medido en un cliente: cross_docking y
+  Full; donde están los dos, coinciden.
+- **Fix:** fallback a `senders[].cost` del vendedor si ninguna orden del envío trae cargo en el cobro; sin red nueva; no suma,
+  no pisa > 0. Caso testigo (pack cross_docking, cobro sin cargo) ⇒ 74.50.
+- **Reparación de datos:** re-sincronizar la venta con el mecanismo del módulo (orders_update_order → fetch_shipment), un
+  caso verificado antes del lote.
+
 ## 26.479 (27-nov-2026) — multiget `GET /items?ids=` deprecado por ML
 - **Síntoma:** un caso: el reporte diario y las lecturas por lote fallaban con `{'error': 'ResourceDeprecated', 'message':
   'Resource deprecated - client no longer allowed to consume this resource'}` (403). Medido: multiget 8/32 = 403, la misma
