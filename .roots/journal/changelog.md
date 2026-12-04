@@ -1,5 +1,25 @@
 # meli_oerp - Changelog
 
+## 20.0.26.483 — 4-dic-2026 · Shipping Seller Cost también desde /shipments/{id}/costs (un cliente)
+- **El coste de envío del vendedor quedaba en 0 en ciertas ventas ML** (margen sin el flete): `shipping_seller_cost`
+  salía SÓLO de los cargos de envío del cobro MP (`charges_details` type=shipping / shp_fulfillment / shp_cross_docking),
+  y en esas ventas ML no pone el cargo en el cobro (ni guardado ni consultado en vivo) pero sí en
+  `/shipments/{id}/costs` → `senders[].cost`. Payment-only desde 25.31 (47cae7f).
+- Ahora, si ninguna orden ML del envío trae cargo de envío en el cobro, se toma `senders[].cost` del vendedor
+  (`receiver_cost.sender_seller_cost`, envío compartido = sólo la parte del vendedor) y se escribe en la orden ML, el
+  envío (si estaba en 0) y la venta (si estaba en 0) — `mercadolibre.shipment._meli_fill_seller_cost_from_senders`,
+  llamado en `fetch_shipment` antes de `_update_sale_order_shipping_info`. **Sin llamada de red nueva:** usa el
+  `/costs` que `fetch_shipment` ya baja. Cuando están los dos (cobro y /costs) coinciden y **manda el cobro, nunca se
+  suman**; nunca pisa valores > 0. `purchase_price` de la línea de envío sigue respetando
+  `mercadolibre_shipping_cost_as_purchase_price` (26.350).
+- ⚠️ Con `mercadolibre_process_payments_supplier_shipment` activo (meli_oerp_accounting), una venta que pasa de 0 a
+  seller cost > 0 genera en la próxima sincronización el pago de envío a proveedor, igual que las que ya traían el
+  cargo en el cobro.
+- Tests: `meli_26483_seller_cost` (5 casos con registros: testigo 74.50, control positivo 451.5 sin sumar, pack con el
+  cargo en otra orden, comprador paga = 0, envío con valor no se pisa) + 6 puros en `test_receiver_cost_pure.py`.
+
+---
+
 ## 20.0.26.480 — 27-nov-2026 · Release de flota 26.480
 - Sin cambios propios en este módulo: acompaña la versión 26.480 del suite (meli_oerp_multiple: «error de consulta» en Traer precio de ML e Importar sin pisar la referencia de otro producto).
 
