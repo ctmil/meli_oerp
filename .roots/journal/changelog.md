@@ -1,5 +1,11 @@
 # meli_oerp - Changelog
 
+## 16.0.26.626 — 8-dic-2026 · Release de flota 26.626
+- Sin cambios propios en este módulo: acompaña la versión 26.626 del suite (meli_oerp_accounting: el cobro del envío
+  que ML cobra aparte se registra en ventas de un solo pago · no duplicar el cobro de ML si la factura ya está cobrada).
+
+---
+
 ## 16.0.26.483 — 4-dic-2026 · Shipping Seller Cost también desde /shipments/{id}/costs (un cliente)
 - **El coste de envío del vendedor quedaba en 0 en ciertas ventas ML** (margen sin el flete): `shipping_seller_cost`
   salía SÓLO de los cargos de envío del cobro MP (`charges_details` type=shipping / shp_fulfillment / shp_cross_docking),
