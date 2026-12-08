@@ -1,5 +1,17 @@
 # meli_oerp - Changelog
 
+## 19.0.26.630 — 8-dic-2026 · Release de flota 26.630: mapeo de transportistas en uso + instrumento sólo-envío
+- **Mapeo de transportistas: muestra el transportista que se usa** (un cliente): el mapeo indica el `delivery.carrier` que
+  efectivamente se aplica (el asignado manda y no se pisa; vacío con carrier homónimo de la compañía ⇒ se muestra ese; archivado
+  cae al nombre; otra compañía no cuenta; vacío sin carrier = pendiente). Test `meli_mapeo_en_uso` (5).
+- **Instrumento sólo-envío para reparar el Shipping Seller Cost** (un cliente, ex-26.628):
+  `mercadolibre.orders.meli_resync_seller_cost_only(dry_run=True, …)` baja SÓLO `/shipments/{id}` + `/costs` y escribe el
+  costo en orden ML, envío, venta y `purchase_price` de la línea de envío. **No re-sincroniza la orden** (orders_update_order
+  re-procesa cobros y re-crea los que el cliente canceló). Verificación post: ningún `account.payment` nuevo, estado/total/
+  facturas de la venta y estado de la orden iguales; si no, CORTE (se deshace y para el lote). Test `meli_26628_seller_cost_only` (9).
+- Test portable: el estado del pago cancelado se exige por versión (`cancel` en 16/17, `canceled` en 18+). Bancos 16–20: 14/14;
+  suite completa de los 5 módulos rel vs control sin regresiones (16 con `l10n_generic_coa`: los tests de cobro necesitan diario).
+
 ## 19.0.26.627 — 8-dic-2026 · Diario de facturación: resolvedor único (base del diario por categoría de producto)
 - **Resolvedor único del diario de facturación** `sale.order._meli_invoice_journal_for(config, full=False)`: base = diario de la
   cuenta/compañía (común, o Full con `full=True`). `orders_update_order` lo usa para asignar `sale.order.journal_id`.
