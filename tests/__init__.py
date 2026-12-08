@@ -73,3 +73,4 @@ from . import test_26483_seller_cost_senders
 from . import test_26623_diario_resolvedor
 from . import test_26630_mapeo_en_uso
 from . import test_26628_seller_cost_only
+from . import test_26632_estrategia_b_doc_distinto
