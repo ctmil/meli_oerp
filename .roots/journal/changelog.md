@@ -1,5 +1,18 @@
 # meli_oerp - Changelog
 
+## 19.0.26.632 — 8-dic-2026 · Estrategia B: una venta nueva no reescribe el contacto con OTRO documento
+- **Facturas que cambiaban de receptor** (un cliente AR): con `mercadolibre_billing_force_on_main` (Estrategia B, default) el
+  import mantenía UN contacto por comprador y en cada venta le escribía nombre + documento + condición IVA de esa facturación.
+  Si el comprador facturaba una vez a un CUIT (Factura A) y después a su DNI, la factura A ya emitida —con CAE al CUIT— pasaba
+  a mostrar el DNI. Ahora los datos fiscales van al principal **sólo si no tiene documento o es el mismo**
+  (`_meli_doc_key`: alfanumérico, mayúsculas); si difiere ⇒ **contacto fiscal Modo 3** (type=invoice por documento,
+  `meli_buyer_partner_id` = principal) y la venta factura a ése. Vale también para `skip_same_name`.
+- **Guarda:** principal SIN documento pero con facturas de cliente posteadas ⇒ tampoco se le escribe uno (Modo 3).
+  VATs genéricos (XAXX… MX) conservan el comportamiento previo. Regla pura: `_meli_fiscal_on_main_decision`.
+- Comprador que factura siempre al mismo documento: sin cambios (sigue en el principal, sin contacto extra).
+- Test `meli_26632` (11: regla pura, integración MLA con l10n_ar, genérico por `fix_locals`). Control `origin` sin el fix
+  falla el caso CUIT→DNI. En Odoo 20 core (sin `l10n_latam_base`) la parte AR se saltea: ese bloque no escribe el documento.
+
 ## 19.0.26.630 — 8-dic-2026 · Release de flota 26.630: mapeo de transportistas en uso + instrumento sólo-envío
 - **Mapeo de transportistas: muestra el transportista que se usa** (un cliente): el mapeo indica el `delivery.carrier` que
   efectivamente se aplica (el asignado manda y no se pisa; vacío con carrier homónimo de la compañía ⇒ se muestra ese; archivado
