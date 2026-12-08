@@ -69,3 +69,4 @@ from . import test_26453_cancelada_aviso_una_vez
 from . import test_26479_items_get_deprecated
 from . import test_26483_seller_cost_senders
 from . import test_26623_diario_resolvedor
+from . import test_26630_mapeo_en_uso

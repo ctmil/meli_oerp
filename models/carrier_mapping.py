@@ -38,6 +38,23 @@ class MeliCarrierMapping(models.Model):
         string="Tipo logístico",
         help="Tipo logístico de ML asociado (fulfillment, drop_off, cross_docking, etc.)",
     )
+    # [26.630] Lo que el conector usa HOY para este nombre. Con carrier_id vacio el envio no
+    # queda bloqueado: se resuelve por nombre (de la compania o compartido) y, si no existe, se crea
+    # una vez y se reutiliza. Sin mostrarlo la tabla dice "sin asignar" para medios que funcionan.
+    # Solo lectura y sin escrituras: no toca el mapeo ni el flujo del envio.
+    resolved_carrier_id = fields.Many2one(
+        "delivery.carrier",
+        string="Transportista en uso",
+        compute="_compute_resolved_carrier_id",
+        help="Transportista que el conector usa hoy para este nombre: el asignado en el mapeo si es "
+             "válido; si no, el que encuentra por nombre (de la empresa o compartido). Vacío = "
+             "todavía no llegó ningún envío con este nombre (se creará uno al llegar el primero).",
+    )
+    resolution = fields.Selection(
+        [("mapped", "Asignado"), ("by_name", "Por nombre"), ("pending", "Se crea al primer envío")],
+        string="Resolución",
+        compute="_compute_resolved_carrier_id",
+    )
     active = fields.Boolean(default=True)
     company_id = fields.Many2one(
         "res.company",
@@ -55,6 +72,24 @@ class MeliCarrierMapping(models.Model):
                                'Seleccione uno activo o desarchívelo primero.' % self.carrier_id.name,
                 }
             }
+
+    @api.depends("meli_name", "company_id", "carrier_id", "carrier_id.active", "carrier_id.company_id")
+    @api.depends_context("company")
+    def _compute_resolved_carrier_id(self):
+        """Misma resolucion que el envio (shipment.py pasos 1-2), sin crear nada."""
+        from .shipment import meli_carrier_by_name, meli_carrier_company_ok
+        Carrier = self.env["delivery.carrier"]
+        for m in self:
+            company = m.company_id or self.env.company
+            carrier, how = Carrier, "pending"
+            if m.carrier_id and m.carrier_id.active and meli_carrier_company_ok(m.carrier_id, company):
+                carrier, how = m.carrier_id, "mapped"
+            elif m.meli_name:
+                found = meli_carrier_by_name(self.env, m.meli_name, company)
+                if found:
+                    carrier, how = found, "by_name"
+            m.resolved_carrier_id = carrier
+            m.resolution = how
 
     _unique_meli_name_company = versions.UniqueIndex(
         'meli_name, company_id',
