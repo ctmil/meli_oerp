@@ -57,7 +57,12 @@ class TestMeli26628SellerCostOnly(TransactionCase):
         cls.journal = env['account.journal'].search(
             [('type', '=', 'bank'), ('company_id', '=', env.company.id)], limit=1)
         if not cls.journal:
-            env['account.chart.template'].try_loading('generic_coa', env.company, install_demo=False)
+            try:
+                env['account.chart.template'].try_loading('generic_coa', env.company, install_demo=False)
+            except TypeError:  # Odoo 16: try_loading es metodo del registro de la plantilla
+                tmpl = env.ref('l10n_generic_coa.configurable_chart_template', raise_if_not_found=False)
+                if tmpl:
+                    tmpl.try_loading(env.company, install_demo=False)
             cls.journal = env['account.journal'].search(
                 [('type', '=', 'bank'), ('company_id', '=', env.company.id)], limit=1)
         cls.partner = env['res.partner'].create({'name': 'Comprador 26628'})
@@ -90,7 +95,8 @@ class TestMeli26628SellerCostOnly(TransactionCase):
         pay = self.env['account.payment'].create({
             'partner_id': self.partner.id, 'amount': 574.5, 'payment_type': 'inbound',
             'partner_type': 'customer', 'journal_id': self.journal.id,
-            'memo': '%s TOT' % so.name,
+            # 'memo' desde Odoo 18; 'ref' en 16/17
+            ('memo' if 'memo' in self.env['account.payment']._fields else 'ref'): '%s TOT' % so.name,
         })
         pay.action_post()
         pay.action_cancel()
