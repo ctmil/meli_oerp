@@ -7,9 +7,13 @@ RE-CREO cobros que el cliente ya habia CANCELADO a mano. meli_resync_seller_cost
 """
 from unittest.mock import patch
 
+from odoo import release
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 
+# payment cancelado: 'canceled' desde Odoo 18 (estado propio del pago); en 16/17 es el del asiento
+# ('cancel'). Se exige el valor exacto de cada version, no cualquiera de los dos.
+PAY_CANCELED = 'canceled' if release.version_info[0] >= 18 else 'cancel'
 SELLER = 570653807
 SHIP = '40000000101'
 COSTS = {"gross_amount": 255, "receiver": {"cost": 0},
@@ -100,7 +104,7 @@ class TestMeli26628SellerCostOnly(TransactionCase):
         })
         pay.action_post()
         pay.action_cancel()
-        self.assertEqual(pay.state, 'canceled')
+        self.assertEqual(pay.state, PAY_CANCELED)
         return pay
 
     def test_dry_run_no_escribe(self):
@@ -130,7 +134,7 @@ class TestMeli26628SellerCostOnly(TransactionCase):
             self.assertAlmostEqual(dline.purchase_price, 74.5, places=2)
         # CERO cobros nuevos y el cancelado sigue cancelado; venta en su estado
         self.assertEqual(self.env['account.payment'].search_count([]), n_pay)
-        self.assertEqual(canceled.state, 'canceled')
+        self.assertEqual(canceled.state, PAY_CANCELED)
         self.assertEqual(so.state, state)
         self.assertEqual(so.state, 'sale')
         # solo las 2 llamadas de envio, ninguna a /orders ni a /payments
