@@ -544,6 +544,20 @@ class sale_order_line(models.Model):
 class sale_order(models.Model):
     _inherit = "sale.order"
 
+    def _meli_invoice_journal_for(self, config=None, full=False):
+        """26.623: resolvedor UNICO del diario de facturacion de una venta ML.
+        Base = diario de la cuenta/compania (comportamiento historico): comun, o Full si full=True
+        (vacio si la config no tiene diario Full; el que llama decide el fallback).
+        meli_oerp_multiple lo extiende con reglas por categoria de producto."""
+        Journal = self.env['account.journal'] if 'account.journal' in self.env else None
+        empty = Journal.browse() if Journal is not None else False
+        if not config:
+            return empty
+        fname = 'mercadolibre_invoice_journal_id_full' if full else 'mercadolibre_invoice_journal_id'
+        if fname not in config._fields:
+            return empty
+        return config[fname] or empty
+
     meli_order_id =  fields.Char(string='Meli Order Id',index=True)
     meli_orders = fields.Many2many('mercadolibre.orders',string="ML Orders")
 
@@ -8235,11 +8249,12 @@ class mercadolibre_orders(models.Model):
                 MeliRollback( self )
 
                 #_logger.info(orders_update_order journal_id: "+str(order.name))
-                if order.sale_order and "mercadolibre_invoice_journal_id" in config._fields and config.mercadolibre_invoice_journal_id:
-                    #_logger.info(order.sale_order > config.mercadolibre_invoice_journal_id: "+str(config.mercadolibre_invoice_journal_id))
+                # 26.623: resolvedor unico (meli_oerp_multiple agrega reglas por categoria)
+                _so_journal = order.sale_order and order.sale_order._meli_invoice_journal_for(config=config)
+                if order.sale_order and _so_journal:
                     if "journal_id" in order.sale_order._fields:
                         #_logger.info(order.sale_order.journal_id: "+str(order.sale_order.journal_id))
-                        order.sale_order.journal_id = config.mercadolibre_invoice_journal_id
+                        order.sale_order.journal_id = _so_journal
                         #_logger.info(orders_update_order order.journal_id: "+str(order.sale_order.journal_id))
                 if order.sale_order:
                     if (config.mercadolibre_order_confirmation!="manual"):
