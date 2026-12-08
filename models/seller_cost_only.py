@@ -70,13 +70,14 @@ def sco_fetch(order, meli, seller_id=None):
     ship_id = order.shipping_id
     if not ship_id:
         return {'error': 'sin shipping_id'}
-    params = {'access_token': meli.access_token}
-    ship = _sco_json(meli.get("/shipments/%s" % ship_id, params))
+    # UN DICT NUEVO POR LLAMADA: MeliApiSDK.get (meli_util) hace `del params["access_token"]` del dict
+    # que recibe; reusarlo hacia salir /costs SIN token => 403 PA_UNAUTHORIZED_RESULT_FROM_POLICIES.
+    ship = _sco_json(meli.get("/shipments/%s" % ship_id, {'access_token': meli.access_token}))
     if not ship or ship.get('error'):
         return {'error': 'GET /shipments/%s: %s' % (ship_id, (ship or {}).get('message') or (ship or {}).get('error') or 'sin respuesta')}
-    costs = _sco_json(meli.get("/shipments/%s/costs" % ship_id, params))
+    costs = _sco_json(meli.get("/shipments/%s/costs" % ship_id, {'access_token': meli.access_token}))
     if not costs or costs.get('error') or 'senders' not in costs:
-        return {'error': 'GET /shipments/%s/costs: %s' % (ship_id, (costs or {}).get('message') or (costs or {}).get('error') or 'sin senders')}
+        return {'error': 'GET /shipments/%s/costs: %s' % (ship_id, (costs or {}).get('message') or (costs or {}).get('error') or (costs or {}).get('code') or 'sin senders')}
     seller = ship.get('sender_id') or seller_id
     return {'shipping_id': ship_id, 'sender_id': seller, 'costs': costs,
             'senders_cost': sender_seller_cost(costs, seller_id=seller)}
@@ -217,6 +218,8 @@ def sco_run(orders, dry_run=True, commit=False, meli=None, config=None, seller_i
             if data.get('error'):
                 r.update(status='error', error=data['error'])
                 results.append(r)
+                if log:
+                    log(r)
                 continue
             plan = sco_plan(order, data['senders_cost'], cfg)
             r.update(status=plan['status'], senders_cost=plan['senders_cost'], sale=plan['sale'],

@@ -25,6 +25,8 @@ class _Resp:
 
 
 class FakeMeli:
+    """Como MeliApiSDK.get (meli_util): saca access_token del dict que recibe (`del params[...]`) y
+    sin token ML contesta 403 PolicyAgent. Reusar el dict entre llamadas => la segunda sale sin token."""
     access_token = 'TEST'
 
     def __init__(self, by_path):
@@ -33,6 +35,10 @@ class FakeMeli:
 
     def get(self, path, params=None):
         self.calls.append(path)
+        tok = (params or {}).pop('access_token', None)
+        if tok != self.access_token:
+            return _Resp({"code": "PA_UNAUTHORIZED_RESULT_FROM_POLICIES", "status": 403,
+                          "message": "At least one policy returned UNAUTHORIZED.", "error": "forbidden"})
         return _Resp(self.by_path[path])
 
 
@@ -159,6 +165,24 @@ class TestMeli26628SellerCostOnly(TransactionCase):
         res = orders.meli_resync_seller_cost_only(dry_run=False, meli=meli)
         self.assertEqual(res[0]['status'], 'error')
         self.assertEqual(orders.shipping_seller_cost, 0.0)
+
+    def test_token_en_cada_llamada_aunque_el_sdk_lo_saque(self):
+        """[8-dic, prod] el SDK hace pop de access_token del dict: /costs tiene que llevar token igual."""
+        so, orders, ship, dline = self._caso(ship_id='900000000006')
+        res = orders.meli_resync_seller_cost_only(meli=fake_meli('900000000006'))
+        self.assertEqual(res[0]['status'], 'change', res)
+        self.assertAlmostEqual(res[0]['senders_cost'], 74.5, places=2)
+
+    def test_error_de_fetch_se_loguea(self):
+        from odoo.addons.meli_oerp.models.seller_cost_only import sco_run
+        so, orders, ship, dline = self._caso(ship_id='900000000007')
+        meli = FakeMeli({"/shipments/900000000007": {"id": 900000000007, "sender_id": SELLER},
+                         "/shipments/900000000007/costs": {"error": "not_found", "message": "Costs not found"}})
+        logged = []
+        res = sco_run(orders, dry_run=True, meli=meli, log=logged.append)
+        self.assertEqual(res[0]['status'], 'error')
+        self.assertEqual([r['status'] for r in logged], ['error'])
+        self.assertIn('/costs', logged[0]['error'])
 
     def test_control_rojo_cobro_nuevo_corta_y_deshace(self):
         """Si algo (un override, un hook) creara un cobro al escribir, la verificacion lo ve: CORTE,
