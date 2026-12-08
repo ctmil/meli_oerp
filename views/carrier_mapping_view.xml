@@ -11,6 +11,12 @@
                     <field name="meli_name"/>
                     <field name="carrier_id" domain="[('active', '=', True)]"/>
                     <field name="carrier_active" invisible="1"/>
+                    <field name="resolved_carrier_id" readonly="1" optional="show"/>
+                    <field name="resolution" readonly="1" optional="show"
+                           decoration-success="resolution == 'mapped'"
+                           decoration-info="resolution == 'by_name'"
+                           decoration-muted="resolution == 'pending'"
+                           widget="badge"/>
                     <field name="logistic_type"/>
                     <field name="company_id" groups="base.group_multi_company"/>
                     <field name="active" invisible="1"/>
@@ -32,6 +38,8 @@
                             </group>
                             <group string="Odoo">
                                 <field name="carrier_id"/>
+                                <field name="resolved_carrier_id" readonly="1"/>
+                                <field name="resolution" readonly="1"/>
                                 <field name="company_id" groups="base.group_multi_company"/>
                                 <field name="active"/>
                             </group>
@@ -54,7 +62,9 @@
                 <p>
                     Asigne cada nombre de tracking method de MercadoLibre a un
                     transportista existente en Odoo para evitar duplicados.
-                    Los nombres sin asignar se crearán automáticamente.
+                    Los nombres sin asignar no bloquean los envíos: se usa el
+                    transportista del mismo nombre (y si no existe, se crea una vez
+                    y se reutiliza). La columna «Transportista en uso» muestra cuál.
                 </p>
             </field>
         </record>
