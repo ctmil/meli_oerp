@@ -1,5 +1,15 @@
 # meli_oerp - Changelog
 
+## 16.0.26.627 — 8-dic-2026 · Diario de facturación: resolvedor único (base del diario por categoría de producto)
+- **Resolvedor único del diario de facturación** `sale.order._meli_invoice_journal_for(config, full=False)`: base = diario de la
+  cuenta/compañía (común, o Full con `full=True`). `orders_update_order` lo usa para asignar `sale.order.journal_id`.
+  meli_oerp_multiple 26.627 lo extiende con **reglas de diario por categoría de producto** por cuenta. Sin reglas = igual que antes.
+- Test `meli_26623_diario_categoria` (2).
+
+---
+
+## 17.0.26.483 — 4-dic-2026 · Shipping Seller Cost también desde /shipments/{id}/costs (un cliente)
+
 ## 16.0.26.626 — 8-dic-2026 · Release de flota 26.626
 - Sin cambios propios en este módulo: acompaña la versión 26.626 del suite (meli_oerp_accounting: el cobro del envío
   que ML cobra aparte se registra en ventas de un solo pago · no duplicar el cobro de ML si la factura ya está cobrada).
