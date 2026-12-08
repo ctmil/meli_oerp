@@ -1,5 +1,13 @@
 # meli_oerp - Changelog
 
+## 19.0.26.623 — 8-dic-2026 · Diario de facturación: resolvedor único (base del diario por categoría de producto)
+- **Resolvedor único del diario de facturación** `sale.order._meli_invoice_journal_for(config, full=False)`: base = diario de la
+  cuenta/compañía (común, o Full con `full=True`). `orders_update_order` lo usa para asignar `sale.order.journal_id`.
+  meli_oerp_multiple 26.623 lo extiende con **reglas de diario por categoría de producto** por cuenta. Sin reglas = igual que antes.
+- Test `meli_26623_diario_categoria` (2).
+
+---
+
 ## 19.0.26.483 — 4-dic-2026 · Shipping Seller Cost también desde /shipments/{id}/costs (un cliente)
 - **El coste de envío del vendedor quedaba en 0 en ciertas ventas ML** (margen sin el flete): `shipping_seller_cost`
   salía SÓLO de los cargos de envío del cobro MP (`charges_details` type=shipping / shp_fulfillment / shp_cross_docking),
