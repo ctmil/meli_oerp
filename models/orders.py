@@ -3466,7 +3466,8 @@ class sale_order(models.Model):
 
         ICP = self.env["ir.config_parameter"].sudo()
         try:
-            hours = float(ICP.get_param(self.MELI_WAIT_SHIPMENT_PARAM, self.MELI_WAIT_SHIPMENT_DEFAULT_HOURS))
+            # Odoo 20: get_param no existe (get_str/get_float…); sin esto confirm_ml fallaba y la venta quedaba sin confirmar
+            hours = float(ICP.get_str(self.MELI_WAIT_SHIPMENT_PARAM, self.MELI_WAIT_SHIPMENT_DEFAULT_HOURS))
         except (TypeError, ValueError):
             hours = self.MELI_WAIT_SHIPMENT_DEFAULT_HOURS
         if hours <= 0:

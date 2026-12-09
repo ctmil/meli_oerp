@@ -31,7 +31,7 @@ class TestCancelGuardaEntregada(TransactionCase):
                            ("mercadolibre_invoice_cancel_mode", "manual")):
             if fname in co._fields:
                 co[fname] = val
-        cls.env["ir.config_parameter"].sudo().set_param("meli_oerp.cancel_reason_policy", "")
+        cls.env["ir.config_parameter"].sudo().set_str("meli_oerp.cancel_reason_policy", "")
         cls.partner = cls.env["res.partner"].create({"name": "Comprador guarda entregada"})
         Product = cls.env["product.product"]
         vals = {"name": "Producto guarda entregada", "type": "consu", "list_price": 100.0}

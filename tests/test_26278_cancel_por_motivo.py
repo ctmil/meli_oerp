@@ -267,7 +267,7 @@ class TestCancelPorMotivo(TransactionCase):
 
     def test_politica_apagada_mediacion_cubierta_queda_retenida_26335(self):
         """26.335: sin la politica, legacy tampoco cancela un pago cubierto por ML al vendedor."""
-        self.ICP.set_param("meli_oerp.cancel_reason_policy", "")
+        self.ICP.set_str("meli_oerp.cancel_reason_policy", "")
         so, prod = self._mkso()
         with self.assertLogs("odoo.addons.meli_oerp.models.orders", level="WARNING") as cm:
             self.assertFalse(self._cancel(so, _oj("mediations", ["bpp_covered"])))

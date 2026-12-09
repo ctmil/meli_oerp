@@ -1,5 +1,17 @@
 # meli_oerp - Changelog
 
+## 20.0.26.639 — 9-dic-2026 · Odoo 20 get_param + ancla «Envío ML» + financiación
+- **Odoo 20: ventas de ML sin confirmar** — `confirm_ml` leía la espera de envío con `ir.config_parameter.get_param`, que
+  en 20 no existe (`get_str`/…): la excepción se capturaba y la venta quedaba en presupuesto. Ahora `get_str` (vino con
+  20.0.26.377). Barrido del suite 20.0: era el único en código. Tests `set_param` → `set_str` (test_26278, guarda entregada).
+- **Factura impresa: «Envío ML» ya no rompe el `-u` si falta `div#informations`** (un cliente): el template
+  `report_invoice_document_meli_shipping` se anclaba SÓLO en `div#informations`; un módulo de reporte propio que lo
+  reemplaza hacía morir la actualización con *ParseError … cannot be located in parent view*. Ancla con fallback
+  `//div[@id='informations'] | //div[hasclass('page')]/*[last()]` (Odoo toma el primer nodo en orden de documento:
+  informations si existe; si no, al pie de `div.page`). Medido: `(a | b)[1]` en libxml2 devuelve otro nodo ⇒ sin paréntesis.
+  Test `meli_26450` test_5 (vista que le saca el id al div); control con el XML anterior = el mismo ValidationError.
+- Banco Odoo 20: suite de los 5 módulos 0 failed / 0 error de 1070 (antes 1 failed + 8 error de 1066).
+
 ## 20.0.26.632 — 8-dic-2026 · Estrategia B: una venta nueva no reescribe el contacto con OTRO documento
 - **Facturas que cambiaban de receptor** (un cliente AR): con `mercadolibre_billing_force_on_main` (Estrategia B, default) el
   import mantenía UN contacto por comprador y en cada venta le escribía nombre + documento + condición IVA de esa facturación.
