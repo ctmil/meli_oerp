@@ -5,9 +5,14 @@
          factura y etiqueta se cruzan a simple vista.
          Ancla = HERMANO de div#informations, no un nodo de adentro: l10n_ar (y otras localizaciones)
          hacen una copia primary del reporte y REEMPLAZAN ese div; un xpath sobre el campo
-         invoice_origin queda borrado en la copia sin error (medido en un caso, 25-nov-2026). -->
+         invoice_origin queda borrado en la copia sin error (medido en un caso, 25-nov-2026).
+         26.639: si una EXTENSION reemplaza div#informations (un modulo de reporte propio de un cliente lo cambia por una
+         tabla) el xpath no encontraba nada y el -u moria con ParseError. Ancla con fallback:
+         div#informations si existe; si no, el ultimo hijo de div.page (la linea va al pie de la factura).
+         Odoo toma el PRIMER nodo de la union (orden de documento) => informations gana cuando esta.
+         SIN parentesis: "(a | b)[1]" en libxml2 devolvio div.oe_structure (medido 9-dic, Odoo 20). -->
     <template id="report_invoice_document_meli_shipping" inherit_id="account.report_invoice_document">
-        <xpath expr="//div[@id='informations']" position="after">
+        <xpath expr="//div[@id='informations'] | //div[hasclass('page')]/*[last()]" position="after">
             <t t-set="meli_shipping_ids" t-value="o.invoice_line_ids.sale_line_ids.order_id.filtered(lambda so: so.meli_shipping_id).mapped('meli_shipping_id')"/>
             <div t-if="meli_shipping_ids" name="meli_shipping" class="row mb8">
                 <div class="col-12">
