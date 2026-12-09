@@ -1,5 +1,15 @@
 # meli_oerp - Changelog
 
+## 18.0.26.641 — 9-dic-2026 · GC de notificaciones: query de candidatos lineal
+- **El autovacuum `_gc_meli_notifications` no terminaba en bases con muchas notificaciones** (un cliente, staging: 158.641 filas,
+  un mismo `resource` repetido 22.308 veces — internal jobs `meli_update_remote_stock #0/0`): el `NOT EXISTS` correlacionado por
+  resource hacía nested loop sobre el índice y visitaba todas las hermanas por cada fila (cuadrático) ⇒ backend cortado a los 66 s.
+- Ahora se arma UNA vez el conjunto de resources con trabajo vivo (RECEIVED/PROCESSING o FAILED orders_v2 reintentable) y se excluye
+  con anti-join por hash. Se quita `s.id <> n.id` (redundante: el candidato nunca es "vivo"); resource NULL sigue siendo candidato.
+- Medido en banco PG16 (158.641 filas, misma distribución): candidatos 58.031 ms → 101,9 ms (serial); lote de re-chequeo
+  FOR UPDATE 1.022 ms → 47 ms; método real (Odoo 17, 20 lotes) 10.000 borradas en 1,0 s. Mismo conjunto de ids que la query
+  anterior (49.127 = 49.127, EXCEPT 0/0) + test `meli_26641`. Sin índice nuevo, sin migración.
+
 ## 18.0.26.639 — 9-dic-2026 · Odoo 20 get_param + ancla «Envío ML» + financiación
 - **Factura impresa: «Envío ML» ya no rompe el `-u` si falta `div#informations`** (un cliente): el template
   `report_invoice_document_meli_shipping` se anclaba SÓLO en `div#informations`; un módulo de reporte propio que lo
