@@ -97,6 +97,14 @@ class MercadolibreNotification(models.Model):
     _GC_ORDER_MAX_ATTEMPTS = 24  # = MELI_ORDER_NOTI_MAX_ATTEMPTS de meli_oerp_multiple (cron 177)
 
     # Condiciones de borrado (alias n). Se evalúan al elegir candidatos y OTRA VEZ al bloquear.
+    # 26.641 (un cliente, staging): el NOT EXISTS correlacionado por resource era CUADRÁTICO — con un resource
+    # repetido 22.308 veces (internal jobs `meli_update_remote_stock #0/0`) el planner hacía nested loop
+    # sobre el índice de resource y visitaba todas las hermanas por cada fila: la query de candidatos no
+    # terminaba (staging cortada a los 66 s; banco de más de 150.000 filas: 58 s serial). Ahora se arma UNA vez el
+    # conjunto (chico) de resources con trabajo vivo y se excluye con anti-join por hash: 0,1 s.
+    # Equivalencia exacta: n candidato ya es SUCCESS/FAILED no reintentable ⇒ n nunca es "vivo" ⇒ el
+    # viejo `s.id <> n.id` era redundante. resource NULL: no matchea nada ⇒ sigue siendo candidato
+    # (por eso NOT EXISTS y no NOT IN). Probado: mismo conjunto de ids sobre más de 150.000 filas + casos borde.
     _GC_WHERE = """
         n.state IN ('SUCCESS', 'FAILED')
         AND COALESCE(n.received, n.create_date) < %(limit_dt)s
@@ -104,11 +112,13 @@ class MercadolibreNotification(models.Model):
         AND NOT (n.state = 'FAILED' AND n.topic = 'orders_v2'
                  AND COALESCE(n.attempts, 0) < %(max_attempts)s)
         AND NOT EXISTS (
-            SELECT 1 FROM mercadolibre_notification s
-             WHERE s.resource = n.resource AND s.id <> n.id
-               AND (s.state IN ('RECEIVED', 'PROCESSING')
-                    OR (s.state = 'FAILED' AND s.topic = 'orders_v2'
-                        AND COALESCE(s.attempts, 0) < %(max_attempts)s)))
+            SELECT 1 FROM (
+                SELECT DISTINCT s.resource FROM mercadolibre_notification s
+                 WHERE s.resource IS NOT NULL
+                   AND (s.state IN ('RECEIVED', 'PROCESSING')
+                        OR (s.state = 'FAILED' AND s.topic = 'orders_v2'
+                            AND COALESCE(s.attempts, 0) < %(max_attempts)s))) live
+             WHERE live.resource = n.resource)
     """
 
     def _gc_meli_delete_chunk(self, ids, params):
