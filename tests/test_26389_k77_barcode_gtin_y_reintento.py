@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""26.389 (deuda 515 Natural Dry, #442) -- match por codigo de barras GTIN normalizado y
+"""26.389 (deuda caso-K77 cliente D1, #caso-K78) -- match por codigo de barras GTIN normalizado y
 reintento de ordenes de ML que quedaron sin items.
 
 Caso real: la publicacion trae SKU `07502300970043` (GTIN-14 con cero de relleno) y en Odoo
@@ -19,14 +19,14 @@ from .test_import_cupon_linea import _FakeMeli, _MPNoDisponible, _order_json
 
 OID = 2000051551551501
 OID_RETRY = 2000051551551502
-ITEM = 'MLM515TEST'
+ITEM = 'MLMK77TEST'
 GTIN14 = '07502300970043'
 EAN13 = '7502300970043'
 _MUTE = ('odoo.addons.meli_oerp_multiple.models.sale', 'odoo.addons.meli_oerp.models.orders',
          'odoo.addons.meli_oerp.models.shipment', 'odoo.addons.meli_oerp.models.meli_gtin')
 
 
-@tagged('post_install', '-at_install', 'meli', 'meli_26389_515')
+@tagged('post_install', '-at_install', 'meli', 'meli_26389_K77')
 class TestBarcodeGtinYReintento(common.TransactionCase):
 
     @classmethod
@@ -75,7 +75,7 @@ class TestBarcodeGtinYReintento(common.TransactionCase):
 
     # -- GTIN ------------------------------------------------------------------------------
     def test_1_sku_gtin14_matchea_barcode_ean13(self):
-        """El caso real de 515: SKU de ML 07502300970043, barcode en Odoo 7502300970043."""
+        """El caso real de caso-K77: SKU de ML 07502300970043, barcode en Odoo 7502300970043."""
         self._import(self._oj(), self._routes())
         self.assertEqual(self._item_product(), self.product)
         so = self.env['sale.order'].search([('meli_order_id', '=', str(OID))], limit=1)

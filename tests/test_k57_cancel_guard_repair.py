@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""157 (Hito Fusion, Smarttrack #5121) — una venta CANCELADA en ML que en Odoo sigue en
+"""caso-K57 (cliente A1, Smarttrack #5121) — una venta CANCELADA en ML que en Odoo sigue en
 sale/done no debe recuperar el albaran por la "reparacion de entregas".
 
 Caso: la cancelacion de ML no se pudo aplicar en Odoo (_meli_action_cancel "NO quedo
@@ -16,15 +16,15 @@ from odoo.tests.common import TransactionCase
 ORPHAN_STATES = ['confirmed', 'waiting', 'partially_available', 'assigned']
 
 
-@tagged("post_install", "-at_install", "meli", "meli_cancel", "meli_157_cancel_guard")
+@tagged("post_install", "-at_install", "meli", "meli_cancel", "meli_K57_cancel_guard")
 class TestCancelGuardRepair(TransactionCase):
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.partner = cls.env["res.partner"].create({"name": "Comprador 157 cancel guard"})
+        cls.partner = cls.env["res.partner"].create({"name": "Comprador K57 cancel guard"})
         Product = cls.env["product.product"]
-        vals = {"name": "Producto 157 cancel guard", "type": "consu", "list_price": 100.0}
+        vals = {"name": "Producto K57 cancel guard", "type": "consu", "list_price": 100.0}
         if "is_storable" not in Product._fields:
             vals["type"] = "product"
         else:

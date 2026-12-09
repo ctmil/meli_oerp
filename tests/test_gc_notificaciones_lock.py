@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""26.338 (#696 sigue, staging 393 PetMarkt 19.0, 29-oct-2026): el GC de notificaciones
+"""26.338 (#caso-K58 sigue, staging caso-K45 cliente S 19.0, 29-oct-2026): el GC de notificaciones
 (_gc_meli_notifications, autovacuum) chocó con el cron 177 de órdenes: SerializationFailure en el
 DELETE por lotes. El GC NO puede bloquear ni esperar a nadie.
 
@@ -21,7 +21,7 @@ from odoo.tests import TransactionCase, tagged
 PFX = 'testgclock-'
 
 
-@tagged('post_install', '-at_install', 'meli', 'meli_696', 'meli_gc_lock')
+@tagged('post_install', '-at_install', 'meli', 'meli_K58', 'meli_gc_lock')
 class TestGcNotificacionesNoBloquea(TransactionCase):
 
     def _conn(self):

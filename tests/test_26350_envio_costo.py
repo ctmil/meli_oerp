@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""26.350 (#715 Score 361, regresion del #507): el flete de ML como COSTE de la linea de envio
+"""26.350 (#caso-K64 cliente K caso-K28, regresion del #caso-K66): el flete de ML como COSTE de la linea de envio
 respeta la configuracion `mercadolibre_shipping_cost_as_purchase_price`.
 
 El control vivia solo en el repo del cliente (27-jul, 26.86/26.82 de las ramas

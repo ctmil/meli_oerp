@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""26.386 — port a la flota de lo que prod Shoppy 502 (26.235/26.239, 3fb82c5a) tenía y el source no:
-  * #595: la línea de la sub-orden del carrito entra si cabe en lo PAGADO (no en `pagado - cupón`), y
+"""26.386 — port a la flota de lo que prod cliente D caso-K07 (26.235/26.239, 3fb82c5a) tenía y el source no:
+  * #caso-K61: la línea de la sub-orden del carrito entra si cabe en lo PAGADO (no en `pagado - cupón`), y
     nunca para una sub-orden cancelada por ML;
-  * #603 F5b: tope del descuento del vendedor al cupón de la orden, como parámetro opt-in
+  * #caso-K60 F5b: tope del descuento del vendedor al cupón de la orden, como parámetro opt-in
     `meli_oerp.seller_discount_cap_coupon` (default apagado: la flota no cambia).
-Números de la base de 502.
+Números de la base de caso-K07.
 """
 import inspect
 
@@ -35,17 +35,17 @@ class TestCarrito595YTopeCupon(common.TransactionCase):
         else:
             self.ICP.set_str(key, value or '')
 
-    # ---- #595 (puro) ----
-    def test_595_cepillo_mas_barato_que_el_cupon_entra(self):
+    # ---- #caso-K61 (puro) ----
+    def test_k61_cepillo_mas_barato_que_el_cupon_entra(self):
         # ML 2000014963729457: 66.499 + cepillo 3.699 = 70.198 pagado; cupón del carrito 7.019,80.
         self.assertTrue(self.mp.pack_line_fits(66499.00, 70198.00, 3699.00))
         # el guard viejo lo dejaba afuera: 66.499 < 70.198 - 7.019,80 es False
         self.assertFalse(66499.00 < (70198.00 - 7019.80))
 
-    def test_595_linea_que_no_cabe_no_entra(self):
+    def test_k61_linea_que_no_cabe_no_entra(self):
         self.assertFalse(self.mp.pack_line_fits(66499.00, 66499.00, 3699.00))
 
-    def test_595_shipment_usa_el_guard_nuevo(self):
+    def test_k61_shipment_usa_el_guard_nuevo(self):
         from odoo.addons.meli_oerp.models import shipment
         src = inspect.getsource(shipment)
         self.assertIn("meli_prorate.pack_line_fits(", src)
@@ -85,7 +85,7 @@ class TestCarrito595YTopeCupon(common.TransactionCase):
 
     def test_tope_prendido_caso_f5b_01_oct(self):
         """Orden de 2 ítems con discount_seller_amount (132.462,50) MAYOR que la orden y cupón 4.291,32:
-        la venta = ítems - cupón (prod 502 F5b); sin tope el source factura a precio pleno."""
+        la venta = ítems - cupón (prod caso-K07 F5b); sin tope el source factura a precio pleno."""
         self._set('meli_oerp.seller_discount_cap_coupon', '1')
         items = [('MLA1', 12012.00, 1), ('MLA2', 15450.60, 2)]
         o = self._order('26386-B', items, 4291.32, 132462.50)

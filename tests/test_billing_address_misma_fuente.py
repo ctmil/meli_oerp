@@ -6,8 +6,8 @@ apenas matcheaba su codigo, sin mirar STATE_NAME). Un comprador que factura en M
 en Guadalajara quedaba con "calle de Merida, Merida, 97000, JALISCO": un domicilio fiscal que no existe,
 y es el que usa el CFDI (MX) o la provincia de la factura (AR).
 
-Payloads: forma REAL de /orders/billing-info/MLM/<id> (x-version 2) tomada de prod 535 el 23-oct
-(leaves/2026-10-23-535-billing-v2-mlm/probe4.out, anonimizado: <46>, <5>... = largos); valores sinteticos.
+Payloads: forma REAL de /orders/billing-info/MLM/<id> (x-version 2) tomada de prod caso-K22 el 23-oct
+(leaves/2026-10-23-K22-billing-v2-mlm/probe4.out, anonimizado: <46>, <5>... = largos); valores sinteticos.
 Sin red: ML simulado. Correr:
   odoo-bin ... -u meli_oerp --test-enable --test-tags meli_billing_addr --stop-after-init
 """
