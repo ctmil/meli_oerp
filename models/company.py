@@ -360,7 +360,7 @@ class res_company(models.Model):
         if (company.mercadolibre_cron_get_orders):
             #_logger.info("company.mercadolibre_cron_get_orders")
             self.meli_query_orders()
-            # 26.389 (515): ordenes que quedaron sin items -- unas pocas por corrida, con tope.
+            # 26.389 (caso-K77): ordenes que quedaron sin items -- unas pocas por corrida, con tope.
             try:
                 self.env['mercadolibre.orders']._meli_retry_orders_without_items(meli=apistate, config=company)
             except Exception as e:
@@ -713,7 +713,7 @@ class res_company(models.Model):
         'ir.sequence', string='Secuencia para GTIN generado',
         help="Secuencia que da el número correlativo. Si está vacía se usa el id del producto, "
              "que también es único y no necesita configuración.")
-    # 26.352 (462 C): de dónde sale el «Fabricante» (MANUFACTURER) cuando no está cargado.
+    # 26.352 (caso-K21 C): de dónde sale el «Fabricante» (MANUFACTURER) cuando no está cargado.
     mercadolibre_manufacturer_source = fields.Selection([('supplier', 'Proveedor principal'), ('brand', 'Marca')],
         string='Fabricante desde', default='supplier',
         help='Si el producto no tiene el atributo Fabricante, se completa con el proveedor principal de la '
@@ -1176,7 +1176,7 @@ class res_company(models.Model):
         if len(found) == 1:
             return found
         if not found:
-            # 26.389 (515): el mismo GTIN con otro ancho (cero de relleno). Unico o nada.
+            # 26.389 (caso-K77): el mismo GTIN con otro ancho (cero de relleno). Unico o nada.
             return self.env['product.product']._meli_search_by_barcode_gtin(code, company_domain)
         if len(found) > 1:
             _logger.error("Search Barcode: %s coincidencias para barcode '%s' (%s) -> NO se vincula",
@@ -2154,12 +2154,12 @@ class res_company(models.Model):
         """
         if ml_status not in ('active', 'paused', 'closed', 'under_review', 'inactive'):
             return
-        # 26.371 (#462): el UPDATE va dentro de un SAVEPOINT. Este diagnostico corre a la par del
+        # 26.371 (#caso-K21): el UPDATE va dentro de un SAVEPOINT. Este diagnostico corre a la par del
         # cron de stock, que escribe las MISMAS filas de mercadolibre_product: Postgres responde
         # 'could not serialize access due to concurrent update' (40001). Sin savepoint, el except
         # de abajo se tragaba el error pero la transaccion quedaba ABORTADA: cada consulta
         # siguiente del loop fallaba ('current transaction is aborted') y al final
-        # cron_meli_stock_diagnostic descartaba la corrida entera (Olpa 2-nov: 3 de 5 corridas).
+        # cron_meli_stock_diagnostic descartaba la corrida entera (cliente F 2-nov: 3 de 5 corridas).
         # Con el savepoint, si choca se pierde SOLO este dato de telemetria (el push de stock lo
         # vuelve a escribir) y el diagnostico sigue.
         try:
@@ -2276,7 +2276,7 @@ class res_company(models.Model):
             return None, []
         return status, (rjson.get('sub_status') or [])
 
-    # 26.341 (26.190 re-portado, #598 OrgVit 475): presupuesto por corrida del diagnostico.
+    # 26.341 (26.190 re-portado, #caso-K59 cliente Q caso-K30): presupuesto por corrida del diagnostico.
     # Antes consultaba ML item por item, sin limite, y todo dentro de UNA transaccion
     # (MeliCommit solo hace flush). Con 129 candidatos de estado local viejo la corrida
     # superaba el limite del worker, el proceso moria, se perdia TODO lo leido (incluido
@@ -2633,7 +2633,7 @@ class res_company(models.Model):
                         if ml_logistic == 'fulfillment' and not ml_user_product_id:
                             checked_items_log.append(f"⏭ {item_log} → paused pero FULFILLMENT ML puro (skip)")
                             continue
-                        # 26.371 (#462): KIT de ML (tag 'bundle'): el stock lo calcula ML con los componentes y
+                        # 26.371 (#caso-K21): KIT de ML (tag 'bundle'): el stock lo calcula ML con los componentes y
                         # rechaza el PUT; reactivarlo desde acá no tiene efecto y deja un error por corrida.
                         if 'bundle' in (rjson.get('tags') or []):
                             checked_items_log.append(f"⏭ {item_log} → paused, KIT de ML (stock por componentes, skip)")
@@ -2717,7 +2717,7 @@ class res_company(models.Model):
                             sku, meli_id, ml_qty
                         )
                         try:
-                            # 26.371 (#462): savepoint — mismo caso que _meli_diag_persist_ml_status:
+                            # 26.371 (#caso-K21): savepoint — mismo caso que _meli_diag_persist_ml_status:
                             # un 40001 contra el cron de stock no puede dejar abortada la transaccion.
                             with self.env.cr.savepoint(flush=False):
                                 self.env.cr.execute(

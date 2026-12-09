@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""26.389 (deuda 515 Natural Dry, #442) -- match de producto por CODIGO DE BARRAS normalizado
+"""26.389 (deuda caso-K77 cliente D1, #caso-K78) -- match de producto por CODIGO DE BARRAS normalizado
 GTIN y reintento de ordenes de ML que quedaron SIN items.
 
-1. GTIN: ML guarda el GTIN con el ancho que cargo el vendedor. En 515 el SKU/GTIN de la
+1. GTIN: ML guarda el GTIN con el ancho que cargo el vendedor. En caso-K77 el SKU/GTIN de la
    publicacion es `07502300970043` (GTIN-14, cero de relleno) y en Odoo el producto tiene
    barcode `7502300970043` (EAN-13). Es EL MISMO codigo, pero toda busqueda era igualdad
    exacta y la linea de la venta quedaba sin producto (191 lineas medidas el 21-ago).

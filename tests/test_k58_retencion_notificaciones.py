@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""#696 (535 T3LC, 29-oct-2026): mercadolibre.notification no tenía retención. El autovacuum
+"""#caso-K58 (caso-K22 T3LC, 29-oct-2026): mercadolibre.notification no tenía retención. El autovacuum
 borra sólo terminadas (SUCCESS/FAILED) más viejas que meli_oerp.notification_days (default 90; 0 = nunca)
 y nunca RECEIVED/PROCESSING. Sin red.
 26.338: tampoco toca el working set del cron de órdenes (FAILED orders_v2 reintentable, <24 intentos)
@@ -10,7 +10,7 @@ from odoo import fields
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install', 'meli', 'meli_696')
+@tagged('post_install', '-at_install', 'meli', 'meli_K58')
 class TestRetencionNotificaciones(TransactionCase):
 
     def _icp(self, value):
@@ -21,7 +21,7 @@ class TestRetencionNotificaciones(TransactionCase):
     def _noti(self, nid, state, days_ago, received=True, attempts=24):
         when = fields.Datetime.now() - timedelta(days=days_ago)
         n = self.env['mercadolibre.notification'].create({
-            'notification_id': 'test696-%s' % nid, 'topic': 'orders_v2', 'state': state,
+            'notification_id': 'testK58-%s' % nid, 'topic': 'orders_v2', 'state': state,
             'received': when if received else False,
             'processing_logs': 'x' * 100, 'attempts': attempts,
         })
@@ -33,7 +33,7 @@ class TestRetencionNotificaciones(TransactionCase):
 
     def _setup(self):
         Noti = self.env['mercadolibre.notification']
-        Noti.search([('notification_id', 'like', 'test696-%')]).unlink()
+        Noti.search([('notification_id', 'like', 'testK58-%')]).unlink()
         return {
             'ok_viejo': self._noti(1, 'SUCCESS', 120),
             'fail_viejo': self._noti(2, 'FAILED', 120),  # agotada (24 intentos): se borra
