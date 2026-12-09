@@ -1,5 +1,9 @@
 # meli_oerp - Changelog
 
+## 19.0.26.652 — 9-dic-2026 · Release de flota 26.652 (saneo anti-fuga)
+- Código publicado sin nombres de clientes, números de cuenta ni tickets (comentarios, docstrings, logs, tests y
+  nombres de archivo); sin cambio de comportamiento. Suite alineado en 26.652 (incluye autofacturacion y campaign).
+
 ## 19.0.26.641 — 9-dic-2026 · GC de notificaciones: query de candidatos lineal
 - **El autovacuum `_gc_meli_notifications` no terminaba en bases con muchas notificaciones** (un cliente, staging: 158.641 filas,
   un mismo `resource` repetido 22.308 veces — internal jobs `meli_update_remote_stock #0/0`): el `NOT EXISTS` correlacionado por
