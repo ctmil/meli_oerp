@@ -2,6 +2,14 @@
 
 > Historial de correcciones implementadas.
 
+## 26.641 (9-dic-2026) — GC de notificaciones: la query de candidatos no terminaba (cuadrática)
+- **Síntoma:** autovacuum `_gc_meli_notifications` cortado a los 66 s en la query de candidatos (2 ERROR + worker kill -9 esperándola).
+- **Causa:** `NOT EXISTS` correlacionado `s.resource = n.resource AND s.id <> n.id AND <vivo>` + `ORDER BY id LIMIT` ⇒ nested loop
+  anti join con Index Scan por resource: con un resource ×22.308 visita 22k hermanas por cada fila. El índice de resource YA existía.
+- **Fix:** `NOT EXISTS (SELECT 1 FROM (SELECT DISTINCT resource … vivos, resource NOT NULL) live WHERE live.resource = n.resource)` ⇒
+  Hash Anti Join. Equivalencia: n candidato nunca es vivo ⇒ `s.id <> n.id` redundante; NOT EXISTS (no NOT IN) por resource NULL.
+- **Mitigación si no se puede actualizar:** ICP `meli_oerp.notification_days = 0` desactiva el GC.
+
 ## 26.483 (4-dic-2026) — Shipping Seller Cost en 0 cuando el cobro MP no trae el cargo de envío
 - **Síntoma:** margen de ventas ML sin el flete; `meli_shipping_seller_cost` = 0 con «Costo por envío −74.50» en ML.
 - **Causa:** el seller cost salía sólo de `charges_details` del cobro MP. ML a veces no informa ahí el cargo, pero sí en
