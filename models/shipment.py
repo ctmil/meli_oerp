@@ -101,7 +101,7 @@ from .receiver_cost import sender_seller_cost, seller_cost_from_senders
 # https://api.mercadolibre.com/shipment_labels?shipment_ids=<shipment_id>,<shipment_id>&response_type=pdf&access_token=
 
 def meli_carrier_company_ok(carrier, company):
-    """[26.348 #543] Un transportista sirve para ``company`` si es de esa compania o compartido.
+    """[26.348 #caso-K10] Un transportista sirve para ``company`` si es de esa compania o compartido.
 
     Con varias empresas, el de OTRA compania terminaba en el pedido y Odoo lo rechazaba
     ("company inconsistencies"): la venta de ML se revertia entera.
@@ -110,7 +110,7 @@ def meli_carrier_company_ok(carrier, company):
 
 
 def meli_carrier_by_name(env, name, company):
-    """[26.348 #543] delivery.carrier por nombre: primero el de ``company``, despues el compartido.
+    """[26.348 #caso-K10] delivery.carrier por nombre: primero el de ``company``, despues el compartido.
 
     Nunca el de otra compania (antes: busqueda sin filtro, ``order company_id asc`` => ganaba la 1).
     """
@@ -732,7 +732,7 @@ class mercadolibre_shipment(models.Model):
                                     headers={'Authorization': 'Bearer %s' % token, 'Accept': 'application/json'},
                                     timeout=10)
                 if resp is not None and resp.status_code == 200:
-                    # 26.342 (535): sólo los pagos que COBRA el vendedor (no los que paga él).
+                    # 26.342 (caso-K22): sólo los pagos que COBRA el vendedor (no los que paga él).
                     collected = seller_collected_shipping(resp.json(), ship_id, seller_id=seller_id)
                 else:
                     _logger.warning("MELI envio %s: consulta MP del flete cobrado devolvio %s; no se asume nada",
@@ -813,7 +813,7 @@ class mercadolibre_shipment(models.Model):
                         and meli_carrier_company_ok(mapping.carrier_id, company):
                     carrier = mapping.carrier_id
             if not carrier:
-                # [26.348 #543] de la compania o compartido, nunca el de otra compania
+                # [26.348 #caso-K10] de la compania o compartido, nunca el de otra compania
                 carrier = meli_carrier_by_name(self.env, ship_name, company)
             if carrier and carrier.product_id:
                 return carrier.product_id
@@ -871,7 +871,7 @@ class mercadolibre_shipment(models.Model):
                 # delivery line.  shipping_seller_cost often arrives after the order is
                 # already confirmed, and without this the margin stays at 0.
                 try:
-                    # [#715 Score, 26.350] el flete puede NO imputarse como coste (ver versions.py).
+                    # [#caso-K64 cliente K, 26.350] el flete puede NO imputarse como coste (ver versions.py).
                     impute_ship_cost = meli_shipping_cost_as_purchase_price(config)
                     ship_cost_for_pp = (
                         shipment.shipping_seller_cost
@@ -960,7 +960,7 @@ class mercadolibre_shipment(models.Model):
             # [26.291 #caso-K20] reutilizar el servicio de envio aunque este ARCHIVADO o con la
             # referencia interna cambiada (p.ej. product_sequence): antes se creaba uno nuevo
             # por cada pasada del cron, y ese producto ni siquiera se usaba en la linea.
-            # [26.348 #543] el transportista tiene que ser de la compania del PEDIDO
+            # [26.348 #caso-K10] el transportista tiene que ser de la compania del PEDIDO
             # (o compartido): es la que Odoo controla al asignarlo a la venta.
             ship_company = sorder.company_id or company
 
@@ -1019,7 +1019,7 @@ class mercadolibre_shipment(models.Model):
                 ship_carrier_id = self.env["delivery.carrier"]
 
             # 2) Fallback: buscar delivery.carrier por nombre
-            #    [26.348 #543] de la compania del pedido o compartido; antes, sin filtro,
+            #    [26.348 #caso-K10] de la compania del pedido o compartido; antes, sin filtro,
             #    ganaba el de la compania 1 y la venta de otra compania se revertia entera.
             if not ship_carrier_id:
                 ship_carrier_id = meli_carrier_by_name(self.env, ship_carrier['name'], ship_company)
@@ -1244,7 +1244,7 @@ class mercadolibre_shipment(models.Model):
                 # Priority: shipping_seller_cost (what ML charges the seller) > shipping_list_cost (fallback)
                 # Also check sorder.meli_shipping_seller_cost as it may have been set from payment processing
                 # before the shipment object got the value (timing issue).
-                # [#715 Score, 26.350] el flete puede NO imputarse como coste (ver versions.py).
+                # [#caso-K64 cliente K, 26.350] el flete puede NO imputarse como coste (ver versions.py).
                 # Con el flag apagado la linea de envio queda igual (se crea y se factura), pero
                 # sin coste, y el margen del pedido no descuenta el flete.
                 impute_ship_cost = meli_shipping_cost_as_purchase_price(config)
@@ -1359,7 +1359,7 @@ class mercadolibre_shipment(models.Model):
         return partner_invoice_id or partner_id
 
     def _meli_delivery_vals_to_write(self, deliv_id, vals):
-        """[#696] Valores del contacto de ENTREGA que hay que escribir.
+        """[#caso-K58] Valores del contacto de ENTREGA que hay que escribir.
 
         - Un valor vacio (None/False/'') no pisa uno guardado: el receiver_address puede llegar
           incompleto (p. ej. armado desde el envio ya guardado) y eso no es un borrado de ML.
@@ -1462,7 +1462,7 @@ class mercadolibre_shipment(models.Model):
                 # [#caso-K17] no pisar un mobile cargado a mano (distinto del phone)
                 if "mobile" in pdelivery_fields and "mobile" not in orders_obj._meli_phone_mobile_vals( pdelivery_fields.get("phone"), deliv_id ):
                     del pdelivery_fields["mobile"]
-                # [#696] solo lo que CAMBIA, y un dato ausente/vacio no borra lo guardado (ver
+                # [#caso-K58] solo lo que CAMBIA, y un dato ausente/vacio no borra lo guardado (ver
                 # _meli_delivery_vals_to_write): sin esto el contacto alternaba el CP en cada import.
                 pdelivery_fields = self._meli_delivery_vals_to_write(deliv_id, pdelivery_fields)
                 hchanges = bool(pdelivery_fields)
@@ -2109,7 +2109,7 @@ class mercadolibre_shipment(models.Model):
                             if (sorder_pack.state in ['sale','done']) or is_locked:
                                 del meli_order_fields["pricelist_id"]
                             elif meli_order_fields.get("pricelist_id") == sorder_pack.pricelist_id.id:
-                                # [#462 OLPA] misma lista: no reescribir (recompute de lineas, ver orders.py)
+                                # [#caso-K21 cliente F] misma lista: no reescribir (recompute de lineas, ver orders.py)
                                 del meli_order_fields["pricelist_id"]
 
                             #sorder_pack.meli_fix_team( meli=meli, config=config )
@@ -2190,18 +2190,18 @@ class mercadolibre_shipment(models.Model):
                                         _logger.warning("MELI: pack %s confirmado (state=%s): NO se agrega la linea del item %s desde la sincronizacion", sorder_pack.name, sorder_pack.state, saleorderline_item_fields['meli_order_item_id'])
                                         order._meli_note_line_not_added(sorder_pack, saleorderline_item_fields, config=config)
                                     elif mOrder.status in ('cancelled', 'invalid'):
-                                        # 26.386 (#595 Shoppy 502): la sub-orden cancelada por ML no suma linea al carrito.
-                                        _logger.info("MELI #595 pack %s: sub-orden %s cancelada, no se agrega linea.",
+                                        # 26.386 (#caso-K61 cliente D caso-K07): la sub-orden cancelada por ML no suma linea al carrito.
+                                        _logger.info("MELI #caso-K61 pack %s: sub-orden %s cancelada, no se agrega linea.",
                                                      sorder_pack.name, mOrder.order_id)
                                     elif meli_prorate.pack_line_fits(sorder_pack.amount_total, sorder_pack.meli_paid_amount,
                                                                      float(mOrder.order_items[0]["unit_price"] or 0.0) * float(mOrder.order_items[0]["quantity"] or 0.0)):
-                                        # 26.386 (#595): antes `amount_total < paid - cupon` dejaba afuera, en silencio, el
+                                        # 26.386 (#caso-K61): antes `amount_total < paid - cupon` dejaba afuera, en silencio, el
                                         # ultimo item mas barato que el cupon del carrito. Ahora entra si cabe en lo pagado.
                                         #_logger.info("Sale Order Pack Create line")
                                         saleorderline_item_ids = saleorderline_obj.create( saleorderline_obj._meli_ml_line_create_vals( saleorderline_item_fields ) )
                                     else:
                                         _line_amount = float(mOrder.order_items[0]["unit_price"] or 0.0) * float(mOrder.order_items[0]["quantity"] or 0.0)
-                                        _skip_msg = ("MELI #595: NO se agrego la linea de la sub-orden %s (%s, $%.2f): "
+                                        _skip_msg = ("MELI #caso-K61: NO se agrego la linea de la sub-orden %s (%s, $%.2f): "
                                                      "el pedido ya suma %.2f y lo pagado es %.2f. Revisar si el producto "
                                                      "se reemplazo a mano o si falta una linea.") % (
                                                      mOrder.order_id, mOrder.order_items[0]["order_item_title"], _line_amount,

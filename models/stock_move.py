@@ -18,7 +18,7 @@ _meli_log_cache = {}
 
 
 def _meli_moves_vivos(moves, ret):
-    """[#755 543, 26.383] moves sobre los que corre el hook de meli DESPUES del super()._action_done.
+    """[#caso-K65 caso-K10, 26.383] moves sobre los que corre el hook de meli DESPUES del super()._action_done.
 
     mrp (18+: mrp/models/stock_move.py _action_done -> action_explode) explota los moves de KIT
     que llegan sin explotar y BORRA el move original: `self` queda con un registro inexistente y
@@ -228,7 +228,7 @@ class StockMove(models.Model):
         t_super_end = time.time()
 
         if not self._should_skip_meli_stock_update():
-            # [#755 543] el move de KIT que mrp explota se BORRA dentro del super: solo los vivos
+            # [#caso-K65 caso-K10] el move de KIT que mrp explota se BORRA dentro del super: solo los vivos
             _meli_moves_vivos(self, moves_todo).meli_update_boms()
         t_meli_end = time.time()
 

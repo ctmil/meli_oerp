@@ -113,7 +113,7 @@ class MeliCarrierMapping(models.Model):
             ("company_id", "=", company.id),
             ("company_id", "=", False),
         ]
-        # [26.348 #543] primero el mapeo de la compania, despues el compartido; y un mapeo
+        # [26.348 #caso-K10] primero el mapeo de la compania, despues el compartido; y un mapeo
         # compartido puede apuntar a un transportista de OTRA compania: ese no sirve
         # (Odoo rechaza la venta por compania inconsistente).
         mappings = self.search(domain).sorted(lambda m: 0 if m.company_id == company else 1)

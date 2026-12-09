@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""#153 (26.347): comprador AR sin documento en billing_info ⇒ Consumidor Final + 'Sigd'.
+"""#caso-K52 (26.347): comprador AR sin documento en billing_info ⇒ Consumidor Final + 'Sigd'.
 
 Sin documento la factura va al contacto principal, creado sin datos fiscales (tipo 'VAT',
 responsabilidad vacía) ⇒ ARCA rechaza la factura. El helper le pone CF + Sigd; un contacto con
@@ -22,9 +22,9 @@ class TestCfSinDoc(common.TransactionCase):
         cls.it_vat = cls.env.ref('l10n_latam_base.it_vat', raise_if_not_found=False)
         cls.orders = cls.env['mercadolibre.orders']
         cls.co_ar = cls.env['res.company'].create({
-            'name': 'MELI AR 153', 'country_id': cls.env.ref('base.ar').id})
+            'name': 'MELI AR K52', 'country_id': cls.env.ref('base.ar').id})
         cls.co_mx = cls.env['res.company'].create({
-            'name': 'MELI MX 153', 'country_id': cls.env.ref('base.mx').id})
+            'name': 'MELI MX K52', 'country_id': cls.env.ref('base.mx').id})
 
     def setUp(self):
         super().setUp()

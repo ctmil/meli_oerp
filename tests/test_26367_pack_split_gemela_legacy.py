@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""26.367 (502, 3-nov-2026) -- pack_splitted en modo LEGACY (sin politica por motivo).
+"""26.367 (caso-K07, 3-nov-2026) -- pack_splitted en modo LEGACY (sin politica por motivo).
 
 Medido en un cliente FULL: ML divide el carrito, cancela la orden original y crea otra (la gemela).
 La salida FULL de las dos queda 'done' al importar; la regla E3 (26.171) dejaba la original ABIERTA
@@ -59,7 +59,7 @@ class TestPackSplitGemelaLegacy(TransactionCase):
 
     def _prod(self):
         Product = self.env["product.product"]
-        pvals = {"name": "P-502", "list_price": 100.0, "invoice_policy": "order"}
+        pvals = {"name": "P-K07", "list_price": 100.0, "invoice_policy": "order"}
         if "is_storable" in Product._fields:
             pvals.update(type="consu", is_storable=True)
         elif "detailed_type" in Product._fields:
@@ -88,14 +88,14 @@ class TestPackSplitGemelaLegacy(TransactionCase):
         buyer = self.env["mercadolibre.buyers"].create({"name": "Comprador 502", "buyer_id": "502502"})
         mo1 = MO.create({"order_id": OID, "pack_id": "2000015789241223", "status": "cancelled",
                          "buyer": buyer.id, "date_created": "2026-10-31 02:31:03", "sale_order": so.id})
-        self.env["mercadolibre.order_items"].create({"order_id": mo1.id, "order_item_id": "MLA502"})
+        self.env["mercadolibre.order_items"].create({"order_id": mo1.id, "order_item_id": "MLAK07"})
         so.meli_orders = [(6, 0, mo1.ids)]
         tw = self.SO
         if twin:
             tw = self._mkso(prod, TWIN_OID, deliver=twin_deliver, status="paid")
             mo2 = MO.create({"order_id": TWIN_OID, "pack_id": "2000015790810943", "status": "paid",
                              "buyer": buyer.id, "date_created": "2026-10-31 02:58:20", "sale_order": tw.id})
-            self.env["mercadolibre.order_items"].create({"order_id": mo2.id, "order_item_id": "MLA502"})
+            self.env["mercadolibre.order_items"].create({"order_id": mo2.id, "order_item_id": "MLAK07"})
         return so, tw, prod
 
     def _cancel(self, so):

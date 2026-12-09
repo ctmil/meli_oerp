@@ -80,11 +80,11 @@ class TestCredencialesVisibles(TransactionCase):
         self.assertEqual(self.company.mercadolibre_seller_id, '888002')
 
     def test_store_login_no_pisa_vendedor(self):
-        self.company.mercadolibre_seller_id = '555'
+        self.company.mercadolibre_seller_id = 'K83'
         meli = _Meli()
         with self.assertLogs('odoo.addons.meli_oerp.models.company', level='WARNING'):
             self.company._meli_store_login({'user_id': 777001}, 'TG-CODE', meli)
-        self.assertEqual(self.company.mercadolibre_seller_id, '555')
+        self.assertEqual(self.company.mercadolibre_seller_id, 'K83')
 
     def test_get_url_meli_login_sin_company(self):
         self.company.mercadolibre_redirect_uri = 'https://cliente.example.com/meli_login'
