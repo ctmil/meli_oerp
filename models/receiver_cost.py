@@ -67,7 +67,7 @@ def seller_collected_shipping(search_json, shipment_id, seller_id=None):
     external_reference == shipment_id (>= 0), o None si la respuesta no permite decidir
     (sin 'results'): el llamador NO asume nada en ese caso.
 
-    26.342 (535, 30-oct-2026): el search devuelve los pagos en los que el usuario PARTICIPA, no sólo
+    26.342 (caso-K22, 30-oct-2026): el search devuelve los pagos en los que el usuario PARTICIPA, no sólo
     los que cobra. Un pago marketplace_shipment en el que el vendedor es el PAGADOR (o que cobra
     otro) no es flete que haya pagado el comprador: contarlo agregaba a la venta una línea de envío
     que el comprador no pagó (SO 181677: 188 + 53). Con `seller_id` se cuentan SÓLO los pagos
@@ -162,7 +162,7 @@ def sender_seller_cost(rcosts, seller_id=None):
 
     Con seller_id, solo la entrada de ese vendedor (una entrada sin user_id cuenta). Sin seller_id,
     la suma de senders. Envio compartido (comprador + vendedor): es SOLO la parte del vendedor
-    (ej. 32 sobre un flete de 141 con receiver.cost 109)."""
+    (ej. 32 sobre un flete de caso-K82 con receiver.cost 109)."""
     senders = (isinstance(rcosts, dict) and rcosts.get('senders')) or []
     if not isinstance(senders, list):
         return 0.0

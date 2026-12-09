@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""26.354 (153 BA Vending, 2-nov-2026): cancelación de ML con FACTURA PUBLICADA => actividad SIEMPRE.
+"""26.354 (caso-K52 cliente X, 2-nov-2026): cancelación de ML con FACTURA PUBLICADA => actividad SIEMPRE.
 
 Hasta 26.353 el pack_splitted con factura publicada dejaba sólo chatter si
 `meli_oerp.cancel_reason_policy` no estaba en by_reason (el default, y BA no lo tiene): el aviso se

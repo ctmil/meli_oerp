@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""26.387 (#525 ROEN, SO 8152 / 7578) -- una regla % de la tarifa no rebaja la linea de ML.
+"""26.387 (#caso-K01 cliente B, SO 8152 / 7578) -- una regla % de la tarifa no rebaja la linea de ML.
 
-ROEN tiene en su tarifa de ML ("LP MELI") una regla `percentage 15` para dos variantes. Odoo
+cliente B tiene en su tarifa de ML ("LP MELI") una regla `percentage 15` para dos variantes. Odoo
 (_compute_discount, store + precompute) volcaba ese 15 % a `discount` de la linea que crea el
 conector con el precio de ML: la venta quedaba 15 % por debajo de lo cobrado (700,11 contra
 823,65), "Condition not met" y la venta en presupuesto. Re-sincronizar no lo corregia.
@@ -23,7 +23,7 @@ _MUTE = ('odoo.addons.meli_oerp_multiple.models.sale', 'odoo.addons.meli_oerp.mo
          'odoo.addons.meli_oerp.models.shipment')
 
 
-@tagged('post_install', '-at_install', 'meli', 'meli_26387_525')
+@tagged('post_install', '-at_install', 'meli', 'meli_26387_K01')
 class TestLineaMlSinDescuentoDeTarifa(common.TransactionCase):
 
     @classmethod

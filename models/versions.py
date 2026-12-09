@@ -913,7 +913,7 @@ def meli_shipping_cost_as_purchase_price(config):
     que ML le cobra al vendedor (shipping_seller_cost) y el margen del pedido lo descuenta.
 
     En False la linea de envio se sigue creando y facturando EXACTAMENTE igual, pero queda sin
-    coste -> el margen del pedido no descuenta el flete (#507 / #715 Score-WOD PRO: el control
+    coste -> el margen del pedido no descuenta el flete (#caso-K66 / #caso-K64 cliente K-WOD PRO: el control
     vivia solo en el repo del cliente y un sync del source lo borro; 26.350 lo sube al source).
 
     Compat: si el campo no existe (meli_oerp solo, sin multiple, o config que no lo define) se
@@ -1242,7 +1242,7 @@ def meli_payment_commission_from_json(full_payment):
     """[26.361] Comision de MercadoLibre de un pago de MercadoPago, para cuando la suma de los
     cargos con nombre conocido (meli_percentage_fee / flat_fee / financing_add_on_fee) da 0.
 
-    Caso 430 (OFF 720, 2-nov-2026): MercadoPago empezo a informar la comision en charges_details
+    Caso caso-K39 (OFF caso-K75, 2-nov-2026): MercadoPago empezo a informar la comision en charges_details
     con el nombre `meli_fee` (source deferred-charges/fees-api). La ingesta ponia fee_amount=0 al
     ver charges_details y solo sumaba los nombres conocidos: el pago quedaba con comision 0 aunque
     fee_details dijera 300.30, y el pago a proveedor de comision se creaba por 0.00.

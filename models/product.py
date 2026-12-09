@@ -1099,7 +1099,7 @@ class product_template(models.Model):
     meli_vat = fields.Char(string="IVA [meli]", help="Atributo VALUE_ADDED_TAX de la publicación (ej. '21 %').")
     meli_import_duty = fields.Char(string="Impuesto interno [meli]", help="Atributo IMPORT_DUTY de la publicación (ej. '0 %').")
 
-    # ------------------------------------------------------------------ 26.352 (462 C): DATOS AUTOMÁTICOS
+    # ------------------------------------------------------------------ 26.352 (caso-K21 C): DATOS AUTOMÁTICOS
     # IVA desde el impuesto de VENTA del producto, impuesto interno '0 %', Marca desde la marca del
     # producto (product_brand_id, si el módulo está) y Fabricante desde el proveedor principal. Todo
     # sólo cuando el dato [meli] está vacío: lo cargado a mano o importado de ML manda siempre.
@@ -3971,7 +3971,7 @@ class product_product(models.Model):
         return res
 
     def _meli_attr_manufacturer_from_brand(self, attributes, attributes_ids):
-        """26.339 W5 (462): MANUFACTURER = Marca cuando falta (muta las listas).
+        """26.339 W5 (caso-K21): MANUFACTURER = Marca cuando falta (muta las listas).
         Se conserva por compatibilidad; desde 26.352 el armado usa `_meli_attr_auto_fill`."""
         self.ensure_one()
         if "MANUFACTURER" in attributes_ids:
@@ -3986,7 +3986,7 @@ class product_product(models.Model):
         return True
 
     def _meli_attr_auto_fill(self, attributes, attributes_ids, config=None, product_tmpl=None):
-        """26.352 (462 C): completa lo que el usuario no tiene que cargar a mano (muta las listas).
+        """26.352 (caso-K21 C): completa lo que el usuario no tiene que cargar a mano (muta las listas).
         Nunca pisa un atributo ya armado (línea de atributo, campo [meli] o importado de ML):
           BRAND           <- meli_brand, si no la marca del producto (product_brand_id)
           VALUE_ADDED_TAX <- meli_vat, si no el IVA del impuesto de venta, si no '21 %'   (sólo MLA)
@@ -4379,10 +4379,10 @@ class product_product(models.Model):
                     attributes.append(attribute)
                     _logger.info("tax attribute added: "+str(attribute))
 
-        # 26.339 W5 (462): «Fabricante» (MANUFACTURER) obligatorio en muchas
+        # 26.339 W5 (caso-K21): «Fabricante» (MANUFACTURER) obligatorio en muchas
         # categorías; si falta, se completa con la Marca en vez de cortar la
         # publicación con "faltan atributos obligatorios: Fabricante".
-        # 26.352 (462 C): además Marca desde la marca del producto, IVA desde el impuesto de venta,
+        # 26.352 (caso-K21 C): además Marca desde la marca del producto, IVA desde el impuesto de venta,
         # impuesto interno '0 %' y Fabricante desde el proveedor principal (ver _meli_attr_auto_fill).
         product._meli_attr_auto_fill(attributes, attributes_ids, config=config, product_tmpl=product_tmpl)
 

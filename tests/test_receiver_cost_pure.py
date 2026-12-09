@@ -238,8 +238,8 @@ class TestFleteCobradoPorElVendedor(unittest.TestCase):
                 p["payer"] = payer
                 self.assertAlmostEqual(rc.seller_collected_shipping({"results": [p]}, ship, seller_id=seller), amount, places=2)
 
-    def test_f_ab_158_pack_sin_envio(self):
-        """A/B del pack de caso-K02 (158, ML 2000384899703529, payload real): con el criterio de 26.172..26.318
+    def test_f_ab_K02_pack_sin_envio(self):
+        """A/B del pack de caso-K02 (caso-K02, ML 2000384899703529, payload real): con el criterio de 26.172..26.318
         (receiver_buyer_cost, el que corre en su prod 26.313) la linea da 0 = el pack sin envio que reporta el
         cliente; con 26.319+ (pago marketplace_shipment cobrado) da 102.089 = lo que pago el comprador."""
         rcosts = _costs(102089, 3731085, 196350138)
@@ -255,7 +255,7 @@ class TestFleteCobradoPorElVendedor(unittest.TestCase):
 SELLER_A, SELLER_B = 570653808, 570653809
 COSTS_TESTIGO = {"gross_amount": 255, "receiver": {"cost": 0},  # venta pack cross_docking, cobro MP sin cargo de envio
                  "senders": [{"user_id": SELLER_A, "cost": 74.5, "save": 74.5, "compensation": 0}]}
-COSTS_COMPARTIDO = {"gross_amount": 173, "receiver": {"cost": 109},  # flete 141: comprador 109, vendedor 32
+COSTS_COMPARTIDO = {"gross_amount": 173, "receiver": {"cost": 109},  # flete caso-K82: comprador 109, vendedor 32
                     "senders": [{"user_id": SELLER_A, "cost": 32, "save": 32, "compensation": 0}]}
 COSTS_CONTROL = {"gross_amount": 1734, "receiver": {"cost": 0},  # el cobro trae shp_cross_docking 451.5
                      "senders": [{"user_id": SELLER_B, "cost": 451.5, "save": 451.5, "compensation": 0}]}

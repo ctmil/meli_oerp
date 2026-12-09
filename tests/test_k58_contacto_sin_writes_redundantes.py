@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""#696 (535, 29-oct-2026): el import de ordenes no reescribe contactos si nada cambio.
+"""#caso-K58 (caso-K22, 29-oct-2026): el import de ordenes no reescribe contactos si nada cambio.
 
-En 535 hubo 62.022 mensajes de seguimiento de direccion (res.partner contact_address_inline) en un mes.
+En caso-K22 hubo 62.022 mensajes de seguimiento de direccion (res.partner contact_address_inline) en un mes.
 Causa: en la MISMA vuelta de import, el contacto de ENTREGA se escribia dos veces con datos distintos:
   1) orders.py arma el receiver desde el envio ya guardado y no llevaba `zip_code` => CP vacio;
   2) el camino de packs de shipment.py usa el JSON de ML => CP de vuelta.
@@ -10,14 +10,14 @@ escribia en cada import aunque fuera el mismo.
 
 Criterio: un 2do import con los mismos datos da 0 writes y 0 mail.tracking.value en los contactos.
 Sin red. Correr:
-  odoo-bin ... -u meli_oerp --test-enable --test-tags meli_696_partner --stop-after-init
+  odoo-bin ... -u meli_oerp --test-enable --test-tags meli_K58_partner --stop-after-init
 """
 from unittest.mock import patch
 
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install', 'meli_696_partner')
+@tagged('post_install', '-at_install', 'meli_K58_partner')
 class TestContactoSinWritesRedundantes696(TransactionCase):
 
     def setUp(self):
@@ -77,7 +77,7 @@ class TestContactoSinWritesRedundantes696(TransactionCase):
 
     def _recv_guardado(self):
         """receiver armado desde el envio guardado, como lo hace orders.py en los imports siguientes.
-        Sin el helper (codigo anterior a #696) se arma igual que el bloque viejo, que no llevaba zip_code:
+        Sin el helper (codigo anterior a #caso-K58) se arma igual que el bloque viejo, que no llevaba zip_code:
         asi el control sobre el codigo viejo falla por writes/trackings y no por un nombre faltante."""
         if hasattr(self.Orders, '_meli_receiver_from_shipment'):
             return self.Orders._meli_receiver_from_shipment(self.ship)

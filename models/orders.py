@@ -520,13 +520,13 @@ class sale_order_line(models.Model):
         """Write de la linea de producto ML desde la sincronizacion (ver bloque [#caso-K15, 26.316])."""
         for line in self:
             upd = line._meli_vals_changed(vals)
-            # [#525 SO 8152] write de product/cantidad/uom recomputa `discount` desde la tarifa
+            # [#caso-K01 SO 8152] write de product/cantidad/uom recomputa `discount` desde la tarifa
             # (_compute_discount); se conserva el que tenia la linea (0 de ML, cupon o manual).
             _disc_before = line.discount if 'discount' in line._fields else None
             if upd:
                 line.write(upd)
             if _disc_before is not None and 'discount' not in upd and abs((line.discount or 0.0) - (_disc_before or 0.0)) > 1e-6:
-                _logger.warning("MELI #525: %s linea %s (%s): el write recomputo discount %.4f -> %.4f desde la tarifa; se restituye",
+                _logger.warning("MELI #caso-K01: %s linea %s (%s): el write recomputo discount %.4f -> %.4f desde la tarifa; se restituye",
                                 line.order_id.name, line.id, line.product_id.default_code or '', _disc_before or 0.0, line.discount or 0.0)
                 line.write({'discount': _disc_before})
             if 'price_unit' in vals:
@@ -535,12 +535,12 @@ class sale_order_line(models.Model):
 
     @api.model
     def _meli_ml_line_create_vals(self, vals):
-        """[#525 SO 8152, 7-nov-2026] Vals de CREATE de una linea de producto ML.
+        """[#caso-K01 SO 8152, 7-nov-2026] Vals de CREATE de una linea de producto ML.
 
         El precio de la linea ya es el de ML (unit_price, menos la parte del vendedor). Si la tarifa
         de la venta tiene una regla `percentage` para ese producto, Odoo 17+/18/19 la vuelca a
         `discount` en el create (_compute_discount) y la venta queda por debajo de lo cobrado
-        (ROEN: 15 % ⇒ 700,11 vs 823,65 cobrado ⇒ "Condition not met", venta en presupuesto).
+        (cliente B: 15 % ⇒ 700,11 vs 823,65 cobrado ⇒ "Condition not met", venta en presupuesto).
         Se crea con discount 0; el cupon de ML (modo product_discount) lo imputa despues su bloque."""
         vals = dict(vals)
         if 'discount' in self._fields and 'discount' not in vals:
@@ -1323,7 +1323,7 @@ class sale_order(models.Model):
             diferencia es EXACTAMENTE el envio, y 12 dan monto negativo.
           - Sin envio fallan 2 de 1.791 => el envio es la variable.
         Simulado sobre jul-sep, fallas del guard: 'never' 112/193/38, 'always'
-        166/156/16, esta regla 112/88/3. (Julio no se mueve: ese residuo es otra causa.)
+        166/caso-K89/16, esta regla 112/88/3. (Julio no se mueve: ese residuo es otra causa.)
 
         La decision NO usa el tipo de logistica: se mira el propio pago, que es el
         dato que manda ML. Devuelve 0.0 cuando el pago no incluye el envio.
@@ -2351,7 +2351,7 @@ class sale_order(models.Model):
         elif d['invoice'] == _meli_cd.INV_MANUAL:
             meli_message_post(self, "⚠️ ACCIÓN REQUERIDA (cancelación de ML): la factura se gestiona a mano. %s" % d['text'],
                               config=config, once_key="cancel-inv-manual-%s-%s" % (self.id, sig))
-            # 26.354 (153): con factura publicada, además la actividad (antes sólo chatter).
+            # 26.354 (caso-K52): con factura publicada, además la actividad (antes sólo chatter).
             self._meli_cancel_review_posted_invoices(
                 d['text'] + (self._meli_cancel_is_pack_splitted(order_json=order_json)
                              and self._meli_pack_splitted_twins_text() or ''), config=config)
@@ -2369,7 +2369,7 @@ class sale_order(models.Model):
                 "Gestionar manualmente. Motivo ML: %s" % (len(unresolved), ", ".join(unresolved.mapped('name')), cancel_msg),
                 config=config,
                 once_key="cancel-posted-inv-%s" % "_".join(str(i) for i in sorted(unresolved.ids)))
-            # 26.354 (153): con factura publicada, además la actividad (antes sólo chatter).
+            # 26.354 (caso-K52): con factura publicada, además la actividad (antes sólo chatter).
             self._meli_cancel_review_posted_invoices(cancel_msg, config=config)
             return False
         return self._meli_cancel_finish(cancel_msg)
@@ -2421,10 +2421,10 @@ class sale_order(models.Model):
         # regla que `por_estado_ml` (pago acreditado sin reintegro): ML re-creó la venta con
         # otro número, la mercadería y la plata siguen con la gemela => nunca devolución ni
         # nota de crédito automática.
-        # 26.367 (502, 3-nov-2026): EXCEPCION -- la gemela ya tiene SU PROPIA salida hecha y esta
+        # 26.367 (caso-K07, 3-nov-2026): EXCEPCION -- la gemela ya tiene SU PROPIA salida hecha y esta
         # venta no tiene factura publicada => la salida de esta venta es un DUPLICADO (la
         # mercaderia salio una sola vez, con la gemela). Se devuelve y se cancela la venta, con o
-        # sin la politica por motivo (antes sólo con by_reason, #624). Medido en un cliente FULL:
+        # sin la politica por motivo (antes sólo con by_reason, #caso-K04). Medido en un cliente FULL:
         # la salida FULL queda 'done' al importar, la original nunca se cancelaba y se facturaba
         # a mano => venta, factura y salida de stock DOBLES.
         if self._meli_cancel_is_pack_splitted(order_json=order_json) and \
@@ -2526,7 +2526,7 @@ class sale_order(models.Model):
                 ),
                 once_key="cancel-posted-inv-%s" % "_".join(str(i) for i in sorted(posted_invoices.ids)),
             )
-            # 26.354 (153): con factura publicada, además la actividad (antes sólo chatter,
+            # 26.354 (caso-K52): con factura publicada, además la actividad (antes sólo chatter,
             # salvo la mediación con la política por motivo).
             self._meli_cancel_review_posted_invoices(cancel_msg)
 
@@ -2784,7 +2784,7 @@ class sale_order(models.Model):
         return 'pack_splitted' in (self.meli_status_detail or '')
 
     def _meli_cancel_pack_split_twin_ctx(self, cancel_msg, config=None):
-        """26.367 (502, 3-nov-2026): pack_splitted en modo legacy. Si esta venta tiene salida
+        """26.367 (caso-K07, 3-nov-2026): pack_splitted en modo legacy. Si esta venta tiene salida
         hecha, NINGUNA factura publicada sin revertir, y su venta gemela (la que ML creó al
         dividir el carrito) ya tiene su PROPIA salida hecha => contexto para devolver la salida
         de esta venta (también FULL: es el duplicado de una salida que ya hizo la gemela) y
@@ -2841,7 +2841,7 @@ class sale_order(models.Model):
             # 26.278 (#caso-K04): con la politica por motivo, ademas una actividad (el aviso que se
             # ve en el tablero). Sin devolucion automatica: decision del coordinador (la gemela
             # sigue viva). Si la gemela tiene su propia salida, la de esta venta sobra.
-            # 26.354 (153, 2-nov-2026): con FACTURA PUBLICADA la actividad va SIEMPRE, con o sin
+            # 26.354 (caso-K52, 2-nov-2026): con FACTURA PUBLICADA la actividad va SIEMPRE, con o sin
             # la politica por motivo (el default no la creaba y el aviso quedaba sólo en el
             # chatter: en un cliente la gemela se facturó encima => doble factura con CAE). Nunca
             # nota de crédito automática: es una decisión fiscal del vendedor.
@@ -2917,7 +2917,7 @@ class sale_order(models.Model):
             return False
 
     def _meli_cancel_review_posted_invoices(self, detail, config=None):
-        """26.354 (153, 2-nov-2026): cancelación de ML que dejó facturas publicadas sin revertir
+        """26.354 (caso-K52, 2-nov-2026): cancelación de ML que dejó facturas publicadas sin revertir
         => actividad 'Revisar cancelación de MercadoLibre' (UNA por venta), con o sin la política
         por motivo. Hasta 26.353 estos caminos sólo escribían en el chatter y el aviso se perdía.
         Nunca crea la nota de crédito: la decisión fiscal es del vendedor. Si la factura ya está
@@ -3194,7 +3194,7 @@ class sale_order(models.Model):
             if so.state not in ('sale', 'done'):
                 skipped += 1
                 continue
-            # 157 (Hito, Smarttrack #5121): una venta CANCELADA en ML que en Odoo
+            # caso-K57 (Hito, Smarttrack #5121): una venta CANCELADA en ML que en Odoo
             # sigue en sale/done (la cancelacion no se pudo aplicar: _meli_action_cancel
             # "NO quedo cancelada", banner meli_cancel_pending_banner) suele tener los
             # moves huerfanos de la entrega cancelada. Repararla le RE-CREA el albaran y
@@ -3363,7 +3363,7 @@ class sale_order(models.Model):
                     # 19.0 tiene solo scrap_id). Leerlo por nombre fijo levantaba
                     # AttributeError dentro del except de mas abajo, que lo loguea como
                     # "Error creating return" y deja el cron REINTENTANDO PARA SIEMPRE
-                    # (un cliente: 428 ocurrencias en un dia sobre un unico picking).
+                    # (un cliente: caso-K87 ocurrencias en un dia sobre un unico picking).
                     # El guard se resuelve contra _fields para servir a las 4 versiones.
                     _scrap_field = False
                     for _f in ("scrapped", "scrap_id"):
@@ -3572,7 +3572,7 @@ class sale_order(models.Model):
 
     # 26.377: guarda "envío desconocido" antes de confirmar.
     MELI_WAIT_SHIPMENT_PARAM = "meli_oerp.confirm_wait_shipment_hours"
-    MELI_WAIT_SHIPMENT_DEFAULT_HOURS = 1.0  # 420 #707: 6 -> 1 h a pedido del cliente (reputación)
+    MELI_WAIT_SHIPMENT_DEFAULT_HOURS = 1.0  # caso-K41 #caso-K62: 6 -> 1 h a pedido del cliente (reputación)
     MELI_WAIT_SHIPMENT_TAG = "MELI: envío sin tipo logístico"
     MELI_WAIT_SHIPMENT_TAG_LIMIT = "MELI: tope de espera del envío"
 
@@ -3924,7 +3924,7 @@ class sale_order(models.Model):
             if order.meli_orders:
                 res = order.meli_orders[0].orders_update_order()
             # Auto-repair: if SO is confirmed but has no picking, fix orphan moves
-            # 157 (Hito): nunca para una venta cancelada en ML (ver meli_repair_missing_pickings).
+            # caso-K57 (Hito): nunca para una venta cancelada en ML (ver meli_repair_missing_pickings).
             if order.state in ('sale', 'done') and not order.picking_ids and order.meli_status != 'cancelled':
                 orphan = self.env['stock.move'].search([
                     ('picking_id', '=', False),
@@ -4369,7 +4369,7 @@ class mercadolibre_orders(models.Model):
         return updated
 
     def _meli_receiver_from_shipment(self, Shipment):
-        """[#696] receiver_address armado desde el envio ya guardado (mismo formato que el JSON de ML).
+        """[#caso-K58] receiver_address armado desde el envio ya guardado (mismo formato que el JSON de ML).
 
         Antes no llevaba `zip_code`: en cada import el contacto de ENTREGA se escribia con CP vacio
         (partner_delivery_id) y, en la misma vuelta, el camino de packs de shipment.py lo volvia a escribir
@@ -4546,7 +4546,7 @@ class mercadolibre_orders(models.Model):
 
     def _meli_billing_address_vals(self, Receiver=None, Buyer=None):
         """Direccion de facturacion, toda desde billing_info. {} si billing_info no trae direccion.
-        Sin claves vacias: un dato ausente no borra lo guardado (mismo criterio que #696)."""
+        Sin claves vacias: un dato ausente no borra lo guardado (mismo criterio que #caso-K58)."""
         binfo = (Buyer and isinstance(Buyer, dict) and Buyer.get('billing_info')) or {}
         if not isinstance(binfo, dict):
             return {}
@@ -5084,12 +5084,12 @@ class mercadolibre_orders(models.Model):
 
         return full_phone
 
-    # 26.342 (535 / caso-K13, 30-oct-2026): criterio contable del descuento del VENDEDOR, por cliente.
-    # En el carrito ML manda coupon null y payments[].coupon_amount 0 tanto en caso-K13 como en 535: el pago
+    # 26.342 (caso-K22 / caso-K13, 30-oct-2026): criterio contable del descuento del VENDEDOR, por cliente.
+    # En el carrito ML manda coupon null y payments[].coupon_amount 0 tanto en caso-K13 como en caso-K22: el pago
     # de la orden trae los items enteros y el cupon del vendedor solo esta en /orders/{id}/discounts.
     # Ningun dato separa los dos casos; es una decision de como concilia cada cliente:
-    #   'discount'  (default, = 26.229..26.341): la venta = items - descuento del vendedor (caso-K13, #547).
-    #   'collected': el descuento del vendedor NO se resta; la venta = lo cobrado por MercadoPago (535).
+    #   'discount'  (default, = 26.229..26.341): la venta = items - descuento del vendedor (caso-K13, #caso-K63).
+    #   'collected': el descuento del vendedor NO se resta; la venta = lo cobrado por MercadoPago (caso-K22).
     # Parametro de sistema: meli_oerp.seller_coupon_mode.company_<id> (por compania) y, si no esta,
     # meli_oerp.seller_coupon_mode (toda la base). Cualquier otro valor = 'discount'.
     SELLER_COUPON_MODE_PARAM = 'meli_oerp.seller_coupon_mode'
@@ -5108,7 +5108,7 @@ class mercadolibre_orders(models.Model):
             or ICP.get_param(self.SELLER_COUPON_MODE_PARAM) or 'discount'
         return 'collected' if str(val).strip().lower() == 'collected' else 'discount'
 
-    # 26.386 (#603 F5b Shoppy 502): tope del descuento del vendedor al CUPON de la orden (opt-in).
+    # 26.386 (#caso-K60 F5b cliente D caso-K07): tope del descuento del vendedor al CUPON de la orden (opt-in).
     # Parametro: meli_oerp.seller_discount_cap_coupon.company_<id> o meli_oerp.seller_discount_cap_coupon
     # ('1'/'true'/'yes'/'on' = activo; default apagado = comportamiento de la flota sin cambios).
     # Se aplica donde se ESCRIBE discount_seller_amount (no solo en el precio de linea) para que la linea,
@@ -5403,7 +5403,7 @@ class mercadolibre_orders(models.Model):
             "price_unit": ml_product_price_conversion( self, product_related_obj=product_related_obj, price=unit_price, config=config,
                                                      taxes=meli_predict_line_taxes(product_related_obj, sale_order, iva_name=iva_name) )
         }
-        # [#462 OLPA, SO 6212] Odoo 17.2+/18: una linea creada con price_unit en los vals queda con
+        # [#caso-K21 cliente F, SO 6212] Odoo 17.2+/18: una linea creada con price_unit en los vals queda con
         # technical_price_unit == price_unit, y Odoo lo lee como "precio NO fijado a mano": cualquier
         # write posterior de product_id / product_uom_qty / product_uom (aunque sea el mismo valor)
         # recomputa price_unit a la tarifa/list_price (SO 6212: 133.881 -> 183.912 s/IVA). El precio
@@ -5595,7 +5595,7 @@ class mercadolibre_orders(models.Model):
             if ((not product_related) or len(product_related)>1):
                 product_related = product_obj.search([ ('barcode','=ilike',meli_seller_sku)]
                                                         +company_domain)
-            # 26.389 (515): el mismo GTIN con otro ancho ('07502300970043' en ML, '7502300970043'
+            # 26.389 (caso-K77): el mismo GTIN con otro ancho ('07502300970043' en ML, '7502300970043'
             # en Odoo). Solo si el exacto no encontro nada, y solo con UN producto.
             if not product_related:
                 product_related = product_obj._meli_search_by_barcode_gtin(meli_seller_sku, company_domain)
@@ -5777,7 +5777,7 @@ class mercadolibre_orders(models.Model):
             return True
 
     def _meli_ar_default_consumidor_final(self, partner, company=None):
-        """#153: comprador AR sin documento en billing_info ⇒ Consumidor Final + 'Sigd'.
+        """#caso-K52: comprador AR sin documento en billing_info ⇒ Consumidor Final + 'Sigd'.
 
         Sin documento la factura va al contacto principal, que se crea sin datos fiscales
         (tipo 'VAT' por default de l10n_latam_base, responsabilidad vacía) y ARCA la rechaza.
@@ -7216,7 +7216,7 @@ class mercadolibre_orders(models.Model):
             # Si no hay VAT en billing_info, usar contacto principal para facturación
             if not partner_invoice_id:
                 partner_invoice_id = partner_id
-                # #153: sin documento ⇒ AR: Consumidor Final + Sigd (si no tiene datos fiscales)
+                # #caso-K52: sin documento ⇒ AR: Consumidor Final + Sigd (si no tiene datos fiscales)
                 if partner_invoice_id:
                     self._meli_ar_default_consumidor_final(partner_invoice_id, company)
 
@@ -7243,7 +7243,7 @@ class mercadolibre_orders(models.Model):
         if original_contact_partner_id:
             #fix Just, fijar la lista de precio predeterminada de cada cliente
             try:
-                # [#696] sin cambio no se escribe: el write igual toca la fila del contacto en cada import
+                # [#caso-K58] sin cambio no se escribe: el write igual toca la fila del contacto en cada import
                 _meli_pl = (config and config.mercadolibre_pricelist) or self.env['product.pricelist']
                 if original_contact_partner_id.property_product_pricelist != _meli_pl:
                     with self.env.cr.savepoint():
@@ -7530,8 +7530,8 @@ class mercadolibre_orders(models.Model):
                 # coincidir con el precio de sus lineas y la venta queda trabada sin facturar.
                 meli_order_fields.pop('meli_discount_seller_amount', None)
             elif meli_order_fields.get("pricelist_id") == sorder.pricelist_id.id:
-                # [#462 OLPA] No reescribir la lista con el MISMO valor: un modulo con
-                # @api.depends('order_id.pricelist_id') en el compute de price_unit (Olpa:
+                # [#caso-K21 cliente F] No reescribir la lista con el MISMO valor: un modulo con
+                # @api.depends('order_id.pricelist_id') en el compute de price_unit (cliente F:
                 # website_sale_pricelist_rules) recomputa todas las lineas aun asi (SO 6212).
                 del meli_order_fields["pricelist_id"]
             #_logger.info(meli_order_fields)
@@ -7697,7 +7697,7 @@ class mercadolibre_orders(models.Model):
                         seller_sku = ('seller_sku' in Item['item'] and Item['item']['seller_sku']) or ('seller_custom_field' in Item['item'] and Item['item']['seller_custom_field'])
 
 
-                    # 26.389 (515): 3er intento por CODIGO DE BARRAS. Primero el SKU como barcode
+                    # 26.389 (caso-K77): 3er intento por CODIGO DE BARRAS. Primero el SKU como barcode
                     # (hay vendedores que cargan el GTIN como SKU), despues el GTIN del aviso
                     # (variacion vendida o aviso). Normalizado GTIN-8/12/13/14 y solo con UN producto.
                     # `meli_oerp_multiple` redefine search_meli_product sin barcode: este es el unico
@@ -7948,7 +7948,7 @@ class mercadolibre_orders(models.Model):
                         )
                         if not _missing_seen:
                             meli_message_post(sorder, _missing_html, config=config)
-                            # 26.341 (26.190, #598 OrgVit 475): el aviso en el chatter no lo ve nadie; la
+                            # 26.341 (26.190, #caso-K59 cliente Q caso-K30): el aviso en el chatter no lo ve nadie; la
                             # venta quedaba en presupuesto sin alerta (3 ventas en 3 semanas). Una
                             # actividad "Por hacer" aparece en el reloj de actividades del vendedor
                             # y se filtra en Presupuestos ("ML: producto no encontrado").
@@ -8206,7 +8206,7 @@ class mercadolibre_orders(models.Model):
                                 #    if ('status' in Payment and Payment['status'] == "approved"):
                                 #        financing_fee_amount+= payment_fields["financing_fee_amount"]
 
-                        # [26.361] 430 OFF 720: ningun cargo con nombre conocido (MP ahora informa
+                        # [26.361] caso-K39 OFF caso-K75: ningun cargo con nombre conocido (MP ahora informa
                         # `meli_fee`) => no dejar la comision en 0: se toma de fee_details / cargos fee.
                         if not _commission_found:
                             _fb_fee = meli_payment_commission_from_json(payment_fields["full_payment"])

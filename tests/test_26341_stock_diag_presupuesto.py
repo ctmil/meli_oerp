@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""26.341 (26.190 re-portado, #598 OrgVit 475) -- "Meli Stock Diagnostic" con presupuesto por corrida.
+"""26.341 (26.190 re-portado, #caso-K59 cliente Q caso-K30) -- "Meli Stock Diagnostic" con presupuesto por corrida.
 
 El cron consultaba ML item por item, sin limite y en UNA transaccion: con 129 candidatos superaba
 el limite del worker, moria, se perdia todo y Odoo termino desactivandolo. Ahora: multiget

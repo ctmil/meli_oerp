@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""26.389 (deuda 515) -- funciones PURAS (sin ORM) para igualar codigos de barras GTIN.
+"""26.389 (deuda caso-K77) -- funciones PURAS (sin ORM) para igualar codigos de barras GTIN.
 Las usan models/meli_gtin.py y models/orders.py; viven aparte para no importar modelos
 desde orders.py antes de que exista mercadolibre.orders. Ver el docstring de meli_gtin.py."""
 

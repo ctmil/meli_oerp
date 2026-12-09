@@ -76,7 +76,7 @@
                   <separator/>
                   <filter string="Con mensajes del comprador sin leer" name="meli_unread_msgs" domain="[('meli_unread_messages','>',0)]" />
                   <filter string="MercadoLibre Quotations" name="sale_orders_ml" domain="[('meli_order_id','!=',False)]" />
-                  <!-- 26.341 (26.190, #598 OrgVit 475): venta ML que entro sin producto (SKU sin cargar).
+                  <!-- 26.341 (26.190, #caso-K59 cliente Q caso-K30): venta ML que entro sin producto (SKU sin cargar).
                        Actividad abierta, o presupuesto ML sin ninguna linea. -->
                   <filter string="ML: producto no encontrado" name="meli_product_not_found"
                           domain="[('meli_order_id','!=',False), '|',
