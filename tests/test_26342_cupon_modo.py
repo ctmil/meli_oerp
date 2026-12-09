@@ -6,7 +6,7 @@ Valores REALES de caso-K22 tras el pase a 26.335 (ids anonimizados, importes y /
     /discounts = cupon del vendedor 33.40 + oferta de precio 451 (ya en el precio). 26.330 la dejo en 403.59.
   - SO 181690: carrito de 2 ordenes 291.77 + 297.50 = 589.27 pagado; cupones 19.89 + 18.41 = 38.30.
     26.330 la dejo en 550.97 (272.81 + 278.16).
-caso-K13 (#547) quiere items - cupon (default, sin cambios); caso-K22 concilia contra lo cobrado por MP.
+caso-K13 (#caso-K63) quiere items - cupon (default, sin cambios); caso-K22 concilia contra lo cobrado por MP.
 Parametro: meli_oerp.seller_coupon_mode[.company_<id>] = 'discount' (default) | 'collected'.
 """
 from unittest.mock import patch

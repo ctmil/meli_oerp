@@ -88,8 +88,8 @@ class MercadolibreNotification(models.Model):
         ('unique_notification_id', 'notification_id', 'Notification Id must be unique!'),
     ])
 
-    # 26.338 (#696 sigue): el GC corre dentro del autovacuum diario y NO puede bloquear ni esperar a nadie.
-    # Staging 393 (19.0, 29-oct): SerializationFailure en el DELETE por lotes de 1000 mientras el cron 177
+    # 26.338 (#caso-K58 sigue): el GC corre dentro del autovacuum diario y NO puede bloquear ni esperar a nadie.
+    # Staging caso-K45 (19.0, 29-oct): SerializationFailure en el DELETE por lotes de 1000 mientras el cron 177
     # (meli_oerp_multiple cron_order_notifications) marcaba duplicados; en prod el que pierde puede ser
     # el cron de ventas. Ahora: candidatos por SQL plano con tope, lotes FOR UPDATE SKIP LOCKED que
     # re-chequean las condiciones, savepoint por lote (y fila a fila si el lote choca), lock_timeout
@@ -151,7 +151,7 @@ class MercadolibreNotification(models.Model):
 
     @api.autovacuum
     def _gc_meli_notifications(self, batch_size=None, max_batches=None):
-        """Retención (#696): borra notificaciones TERMINADAS (SUCCESS/FAILED) más viejas que
+        """Retención (#caso-K58): borra notificaciones TERMINADAS (SUCCESS/FAILED) más viejas que
         ICP meli_oerp.notification_days (default 90; 0 = no borrar). Nunca toca RECEIVED/PROCESSING
         (meli_oerp_multiple guarda en processing_logs datos de trabajo: internal_job / sales).
         26.338: nunca bloquea ni espera. Tampoco toca el working set del cron de órdenes: FAILED
