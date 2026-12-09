@@ -5,6 +5,8 @@ ML imprime en la etiqueta el número de ENVÍO, no el de venta; la factura sólo
 El template report_invoice_meli_shipping agrega la línea como HERMANO de div#informations: l10n_ar (y
 otras localizaciones) hacen una copia primary del reporte y REEMPLAZAN ese div, así que un xpath adentro
 quedaría borrado sin error.
+26.639: si una vista reemplaza div#informations (reporte propio de un cliente) el ancla cae al final
+de div.page en vez de dar ParseError (test_5).
 Control (origin 26.449 + este test): test_1/test_2 FALLAN (no aparece «Envío ML»), test_4 ERROR (no existe el template).
 """
 from odoo.tests import TransactionCase, tagged
@@ -63,3 +65,29 @@ class TestEnvioMlEnFactura26450(TransactionCase):
         else:
             arch = ar.read_combined()['arch']
         self.assertIn('name="meli_shipping"', arch)
+
+    # ---- 26.639 (un cliente): una vista que hace desaparecer div#informations ----
+    def _vista_reemplaza_informations(self):
+        """Como el reporte propio de un cliente: extensión del reporte base que hace desaparecer div#informations
+        (allá lo reemplaza por una tabla propia). priority=1 => se aplica ANTES que la nuestra (orden priority, name, id), que
+        es lo que pasa en una base donde nuestro template se crea después (id mayor)."""
+        return self.env['ir.ui.view'].create({
+            'name': 'test 26639 reemplaza informations',
+            'type': 'qweb',
+            'priority': 1,
+            'inherit_id': self.env.ref('account.report_invoice_document').id,
+            # se le saca el id (y no se reemplaza el div): otras extensiones del core apuntan a nodos de
+            # ADENTRO (16.0: div[@name='reference']) y un replace las rompe antes de llegar a la nuestra
+            'arch': '<data><xpath expr="//div[@id=\'informations\']" position="attributes">'
+                    '<attribute name="id">tabla_comprador_26639</attribute></xpath></data>',
+        })
+
+    def test_5_sin_div_informations_instala_y_muestra_el_envio(self):
+        """Antes de 26.639 crear esta vista daba ParseError (el xpath de meli no encontraba div#informations)
+        y el -u del cliente moría (staging, 9-dic)."""
+        self._vista_reemplaza_informations()
+        html = self._html(self._factura('SHIP-E450-C'))
+        self.assertNotIn('id="informations"', html)
+        self.assertIn('tabla_comprador_26639', html)
+        self.assertIn('Envío ML', html)
+        self.assertIn('SHIP-E450-C', html)
