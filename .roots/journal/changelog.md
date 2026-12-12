@@ -1,5 +1,15 @@
 # meli_oerp - Changelog
 
+## 18.0.26.653 — 12-dic-2026 · GTIN con fallback: código padre de la plantilla y componente del kit
+- Nuevo `product.product._meli_gtin_code()`: el GTIN que se manda es (a) el código de barras de la variante si es un GTIN
+  válido; (b) si no, el código padre de la plantilla (`template_barcode`) **sólo si la base tiene ese campo** (no es del
+  suite) y es válido — varias variaciones pueden compartirlo; (c) si no, en un kit (BoM phantom) sin código propio, el del
+  componente principal (único, o el primero por secuencia, con log). (c) se gobierna con `ir.config_parameter`
+  `meli_oerp.gtin_kit_component_fallback` ('1'/'0'); sin el parámetro, prendido sólo si existe `template_barcode`.
+  **En una base sin `template_barcode` ni parámetro, el GTIN que se manda no cambia.**
+- Lo usan `_update_sku_attribute` (variaciones) y el alta sin variantes. El matching de publicaciones por barcode NO cambia.
+  Tests `meli_26653`.
+
 ## 18.0.26.652 — 9-dic-2026 · Release de flota 26.652 (saneo anti-fuga)
 - Código publicado sin nombres de clientes, números de cuenta ni tickets (comentarios, docstrings, logs, tests y
   nombres de archivo); sin cambio de comportamiento. Suite alineado en 26.652 (incluye autofacturacion y campaign).
