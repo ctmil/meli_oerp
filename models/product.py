@@ -242,6 +242,15 @@ class product_template(models.Model):
 
     _inherit = "product.template"
 
+    def _meli_gtin_template_code(self):
+        """[26.653] Codigo de barras PADRE de la plantilla (`template_barcode`) si la base tiene ese
+        campo (no es del suite: lo agrega un modulo del cliente) y es un GTIN valido; si no, False."""
+        self.ensure_one()
+        if 'template_barcode' not in self._fields:
+            return False
+        code = (self.template_barcode or '').strip()
+        return code if _meli_is_valid_gtin(code) else False
+
     #product_origin_id = fields.Many2one('product.template', string='Producto')
 
     def action_debug_supplierinfo(self):
@@ -4063,6 +4072,76 @@ class product_product(models.Model):
                 "para poder publicar en esta categoría.", barcode)
         return None
 
+    # ------------------------------------------------------------------ #
+    # [26.653] GTIN con fallback: variante -> codigo padre de la plantilla -> componente del kit
+    # ------------------------------------------------------------------ #
+    _MELI_GTIN_KIT_PARAM = 'meli_oerp.gtin_kit_component_fallback'
+
+    def _meli_gtin_kit_fallback_enabled(self):
+        """Fallback al componente principal de un kit (BoM phantom). Gobernado por el parametro
+        `meli_oerp.gtin_kit_component_fallback` ('1'/'0'). Sin el parametro: prendido SOLO si la
+        base tiene el campo `template_barcode` en la plantilla (codigo de barras padre), para que
+        en una base sin ese campo el GTIN que se manda no cambie."""
+        icp = self.env['ir.config_parameter'].sudo()
+        _get = getattr(icp, 'get_param', None) or icp.get_str  # Odoo 20: get_str
+        val = _get(self._MELI_GTIN_KIT_PARAM, '')
+        if val is None or val is False or str(val).strip() == '':
+            return 'template_barcode' in self.env['product.template']._fields
+        return str(val).strip().lower() not in ('0', 'false', 'no', 'off')
+
+    def _meli_gtin_kit_component(self):
+        """Componente principal del kit (BoM phantom) de esta variante, o vacio. Con un solo
+        componente es ese; con varios, el primero por secuencia (queda en el log). Solo lectura."""
+        self.ensure_one()
+        if 'mrp.bom' not in self.env:
+            return self.browse()
+        try:
+            boms = self.env['mrp.bom'].sudo()._bom_find(
+                self, company_id=(self.company_id or self.env.company).id, bom_type='phantom')
+            bom = boms.get(self) if isinstance(boms, dict) else boms[:1]
+            if not bom:
+                return self.browse()
+            lines = bom.bom_line_ids.filtered(lambda l: l.product_id and l.product_id != self)
+            try:
+                lines = lines.filtered(lambda l: not l._skip_bom_line(self))
+            except Exception:
+                pass
+            lines = lines.sorted(lambda l: (l.sequence, l.id))
+            if not lines:
+                return self.browse()
+            if len(lines) > 1:
+                _logger.info("MELI GTIN: el kit %s tiene %d componentes; se toma el primero por secuencia (%s)",
+                             self.display_name, len(lines), lines[0].product_id.display_name)
+            return lines[0].product_id
+        except Exception as e:
+            _logger.warning("MELI GTIN: no se pudo leer el kit de %s: %s", self.display_name, e)
+            return self.browse()
+
+    def _meli_gtin_code(self, _depth=0):
+        """GTIN VALIDO a mandar a MercadoLibre para esta variante, o False. Orden:
+          a) el codigo de barras de la variante, si es un GTIN valido;
+          b) el codigo de barras padre de la plantilla (`template_barcode`), SOLO si la base tiene
+             ese campo y es un GTIN valido (varias variantes pueden compartirlo: ML lo acepta);
+          c) si es un kit (BoM phantom) sin codigo propio: el del componente principal (mismo orden,
+             recursivo con tope), si el fallback de kit esta prendido.
+        Sin `template_barcode` ni kit el resultado es el de siempre (el barcode valido de la variante).
+        Los que llaman hacen `x._meli_gtin_code() or x.barcode` para conservar el aviso de barcode
+        invalido de `_meli_gtin_attribute`."""
+        self.ensure_one()
+        code = (self.barcode or '').strip()
+        if _meli_is_valid_gtin(code):
+            return code
+        tcode = self.product_tmpl_id and self.product_tmpl_id._meli_gtin_template_code()
+        if tcode:
+            return tcode
+        if _depth < 3 and self._meli_gtin_kit_fallback_enabled():
+            comp = self._meli_gtin_kit_component()
+            if comp:
+                ccode = comp._meli_gtin_code(_depth=_depth + 1)
+                if ccode:
+                    return ccode
+        return False
+
     #Add/Update SELLER_SKU attribute, only if present in Odoo, also can update GTIN (barcode)
     def _update_sku_attribute( self, attributes=[], set_sku=True, set_barcode=True, var_info = [] ):
 
@@ -4079,10 +4158,11 @@ class product_product(models.Model):
                 sku_updated = True
                 att = { "id": att["id"], "value_name": variant.default_code }
 
-            elif (set_barcode and "id" in att and att["id"]=="GTIN" and variant.barcode):
+            elif (set_barcode and "id" in att and att["id"]=="GTIN" and (variant._meli_gtin_code() or variant.barcode)):
                 barcode_updated = True
                 # category-aware: solo mandar GTIN si es un EAN/GTIN válido (no un SKU)
-                att = variant._meli_gtin_attribute(variant.barcode, variant.meli_category)
+                # [26.653] con fallback a la plantilla / componente del kit (_meli_gtin_code)
+                att = variant._meli_gtin_attribute(variant._meli_gtin_code() or variant.barcode, variant.meli_category)
 
             #no duplicar row id
             if att and "id" in att and att["id"]!="SIZE_GRID_ROW_ID":
@@ -4091,9 +4171,11 @@ class product_product(models.Model):
         if not sku_updated and set_sku and variant.default_code:
             updated_attributes.append( { "id": "SELLER_SKU", "value_name": variant.default_code } )
 
-        if not barcode_updated and set_barcode and variant.barcode:
+        _gtin_code = set_barcode and (variant._meli_gtin_code() or variant.barcode)
+        if not barcode_updated and set_barcode and _gtin_code:
             # category-aware: solo agregar GTIN si el barcode es un EAN/GTIN válido
-            _gtin_attr = variant._meli_gtin_attribute(variant.barcode, variant.meli_category)
+            # [26.653] con fallback a la plantilla / componente del kit (_meli_gtin_code)
+            _gtin_attr = variant._meli_gtin_attribute(_gtin_code, variant.meli_category)
             if _gtin_attr:
                 updated_attributes.append(_gtin_attr)
 
@@ -4570,11 +4652,12 @@ class product_product(models.Model):
                 and not product_tmpl.meli_pub_as_variant and "GTIN" not in attributes_ids):
             product._meli_generate_barcode(config=config)
 
-        if (product.barcode and not product_tmpl.meli_pub_as_variant and not "GTIN" in attributes_ids):
+        _gtin_code = product._meli_gtin_code() or product.barcode  # [26.653] fallback plantilla/kit
+        if (_gtin_code and not product_tmpl.meli_pub_as_variant and not "GTIN" in attributes_ids):
             # category-aware: solo mandar GTIN si el barcode es un EAN/GTIN válido
             # (evita el 400 'Product Identifier [GTIN] invalid format' cuando el
             #  barcode es en realidad un SKU interno, p.ej. un cliente '<SKU>').
-            attribute = product._meli_gtin_attribute(product.barcode, product.meli_category)
+            attribute = product._meli_gtin_attribute(_gtin_code, product.meli_category)
             if attribute:
                 attributes_ids[attribute["id"]] = attribute["value_name"]
                 attributes.append(attribute)
