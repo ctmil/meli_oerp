@@ -74,3 +74,4 @@ from . import test_26628_seller_cost_only
 from . import test_26632_estrategia_b_doc_distinto
 from . import test_26641_gc_query_lineal
 from . import test_26653_gtin_fallback
+from . import test_26654_gtin_sin_motivo

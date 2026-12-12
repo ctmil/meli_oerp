@@ -109,6 +109,48 @@ def _meli_is_valid_gtin(code):
     except Exception:
         return False
 
+
+# [26.654] GTIN y EMPTY_GTIN_REASON NO van juntos: si el bloque de atributos trae un GTIN valido, el
+# «Motivo de GTIN vacio» (EMPTY_GTIN_REASON, cargado como linea de atributo del producto) sobra y ML
+# puede rechazar la publicacion. Sin GTIN valido el bloque queda intacto (comportamiento de siempre).
+def _meli_attrs_have_valid_gtin(attributes):
+    for a in (attributes or []):
+        if isinstance(a, dict) and a.get("id") == "GTIN" and _meli_is_valid_gtin(a.get("value_name")):
+            return True
+    return False
+
+
+def meli_drop_empty_gtin_reason(attributes):
+    """Lista de atributos sin EMPTY_GTIN_REASON si trae un GTIN valido; si no, la misma lista."""
+    if not isinstance(attributes, list) or not _meli_attrs_have_valid_gtin(attributes):
+        return attributes
+    out = [a for a in attributes if not (isinstance(a, dict) and a.get("id") == "EMPTY_GTIN_REASON")]
+    if len(out) != len(attributes):
+        _logger.info("MELI GTIN: hay GTIN, no se manda EMPTY_GTIN_REASON (Motivo de GTIN vacio)")
+    return out
+
+
+def meli_body_drop_empty_gtin_reason(body):
+    """Aplica `meli_drop_empty_gtin_reason` al body de /items (in place) y a cada variacion. El
+    EMPTY_GTIN_REASON del item tambien sale si el item no trae GTIN propio pero TODAS sus variaciones
+    traen uno valido. Devuelve el mismo body."""
+    if not isinstance(body, dict):
+        return body
+    vars_ = body.get("variations")
+    vars_ok = isinstance(vars_, list) and len(vars_) > 0
+    for var in (vars_ if vars_ok else []):
+        if isinstance(var, dict) and isinstance(var.get("attributes"), list):
+            var["attributes"] = meli_drop_empty_gtin_reason(var["attributes"])
+    atts = body.get("attributes")
+    if isinstance(atts, list):
+        if (not _meli_attrs_have_valid_gtin(atts) and vars_ok
+                and all(isinstance(v, dict) and _meli_attrs_have_valid_gtin(v.get("attributes")) for v in vars_)):
+            body["attributes"] = [a for a in atts if not (isinstance(a, dict) and a.get("id") == "EMPTY_GTIN_REASON")]
+        else:
+            body["attributes"] = meli_drop_empty_gtin_reason(atts)
+    return body
+
+
 def _meli_ean13_from_base(base):
     """[un caso] Completa `base` (dígitos) a un EAN-13 válido: recorta/rellena a 12 y calcula el control.
 
@@ -4185,7 +4227,8 @@ class product_product(models.Model):
             updated_attributes.append(var_attributes_grid)
 
         #_logger.info("updated_attributes: "+str(updated_attributes))
-        return updated_attributes
+        # [26.654] con GTIN valido no va EMPTY_GTIN_REASON
+        return meli_drop_empty_gtin_reason(updated_attributes)
 
     def _update_row_size_grid_attribute( self, attributes=[], var_info = [] ):
 
@@ -5148,7 +5191,7 @@ class product_product(models.Model):
                                         _logger.info(var_info)
 
                         _logger.info(varias)
-                        responsevar = product.meli_id and meli.put_mini("/items/"+product.meli_id, varias, {'access_token':meli.access_token})
+                        responsevar = product.meli_id and meli.put_mini("/items/"+product.meli_id, meli_body_drop_empty_gtin_reason(varias), {'access_token':meli.access_token})
                         rjsonv = responsevar and responsevar.json()
                         _logger.info(rjsonv)
                         if (rjsonv and "error" in rjsonv):
@@ -5176,6 +5219,7 @@ class product_product(models.Model):
                         del body['available_quantity']
                         del body["pictures"]
                         _logger.info("update post 1:"+str(body))
+                        meli_body_drop_empty_gtin_reason(body)  # [26.654]
                         resbody = product.meli_id and meli.put_mini("/items/"+product.meli_id, body, {'access_token':meli.access_token})
                         #_logger.info(str(resbody and resbody.json()))
                          #responsevar = meli.put("/items/"+product.meli_id, {"initial_quantity": product.meli_available_quantity, "available_quantity": product.meli_available_quantity }, {'access_token':meli.access_token})
@@ -5243,7 +5287,7 @@ class product_product(models.Model):
                     product.meli_id_variation = productjson["variations"][ix]["id"]
 
                 _logger.info(varias)
-                responsevar = product.meli_id and meli.put_mini("/items/"+product.meli_id, varias, {'access_token':meli.access_token})
+                responsevar = product.meli_id and meli.put_mini("/items/"+product.meli_id, meli_body_drop_empty_gtin_reason(varias), {'access_token':meli.access_token})
                 _logger.info(str(responsevar and responsevar.json()))
                 #_logger.debug(responsevar.json())
                 resdes = product.meli_id and meli.put_mini("/items/"+product.meli_id+"/description", bodydescription, {'access_token':meli.access_token})
@@ -5252,6 +5296,7 @@ class product_product(models.Model):
                 del body['available_quantity']
                 del body["pictures"]
                 _logger.info("update post 2:"+str(body))
+                meli_body_drop_empty_gtin_reason(body)  # [26.654]
                 resbody = product.meli_id and meli.put_mini("/items/"+product.meli_id, body, {'access_token':meli.access_token})
                 _logger.info(str(resbody and resbody.json()))
                 return {}
@@ -5263,6 +5308,7 @@ class product_product(models.Model):
         #free shipping
         # https://api.mercadolibre.com/users/{user_id}/shipping_modes?category_id={category_id}&item_price=550
         try:
+            meli_body_drop_empty_gtin_reason(body)  # [26.654] alta y update: con GTIN no va EMPTY_GTIN_REASON
             if product.meli_id:
                 _logger.info("update meli put:"+str(body))
 
