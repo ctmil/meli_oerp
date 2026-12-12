@@ -1,5 +1,14 @@
 # meli_oerp - Changelog
 
+## 16.0.26.654 — 12-dic-2026 · Con GTIN no se manda «Motivo de GTIN vacío» (EMPTY_GTIN_REASON)
+- Con el fallback de 26.653 una variante puede tener GTIN (código padre / componente del kit) y a la vez la línea de atributo
+  «Motivo de GTIN vacío» cargada como rodeo: el camino clásico mandaba los dos y ML puede rechazar el par.
+- Nuevos helpers de módulo `meli_drop_empty_gtin_reason(attributes)` y `meli_body_drop_empty_gtin_reason(body)`: si el bloque
+  trae un GTIN **válido**, EMPTY_GTIN_REASON sale (item y cada variación; el del item también si todas las variaciones traen
+  GTIN). Sin GTIN válido el body queda **idéntico**. Se aplican en `_update_sku_attribute` y antes de cada POST/PUT de
+  `/items` del alta/actualización (incluye el PUT de variaciones). Sólo se omite: no se manda borrado explícito del atributo.
+  Tests `meli_26654`.
+
 ## 16.0.26.653 — 12-dic-2026 · GTIN con fallback: código padre de la plantilla y componente del kit
 - Nuevo `product.product._meli_gtin_code()`: el GTIN que se manda es (a) el código de barras de la variante si es un GTIN
   válido; (b) si no, el código padre de la plantilla (`template_barcode`) **sólo si la base tiene ese campo** (no es del
