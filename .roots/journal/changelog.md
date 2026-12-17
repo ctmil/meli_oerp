@@ -1,5 +1,25 @@
 # meli_oerp - Changelog
 
+## 18.0.26.661 — 17-dic-2026 · Importación sin reproceso, guarda de confirm_ml, auditoría de devoluciones, menos ruido
+- **Cron de pedidos sin reproceso:** `mercadolibre.orders.meli_last_updated` (nuevo, Datetime) guarda el `last_updated` de ML.
+  `orders_query_iterate` (paso «consulta» del cron de pedidos, `date_desc` + `mercadolibre_cron_orders_limit`) saltea las
+  órdenes que ya existen CON venta y que ML no cambió (`_meli_order_json_unchanged`); antes re-escribía las N más nuevas en
+  cada corrida (líneas, facturación, confirm_ml, /sla). Sin dato guardado, sin venta o sin registro ⇒ se procesa como
+  siempre; contexto `meli_force_reprocess=True` fuerza. Con límite explícito ahora **pagina con offset** mientras la página
+  entera sea nueva/cambiada, hasta `_MELI_QUERY_MAX_PAGES = 5`; el aviso de «ventana TRUNCADA» pasa a INFO.
+- **confirm_ml sin transacción envenenada:** los 3 llamadores usan `sale.order._meli_confirm_ml_guarded`. No es un
+  savepoint alrededor a propósito (confirm_ml de accounting hace `cr.commit()` tras postear una factura electrónica y eso
+  destruye los savepoints). Si confirm_ml levanta Serialization/Deadlock/InFailedSqlTransaction se deja constancia y se
+  propaga (el llamador hace rollback y reintenta la orden completa en transacción nueva); si VUELVE con la transacción
+  abortada (error de base tragado adentro) levanta `MeliConfirmAborted` (subclase de SerializationFailure) en vez de seguir
+  escribiendo: eso era la cascada de «current transaction is aborted» (chatter, cancelación, sello).
+- **Devoluciones faltantes:** `sale.order.meli_audit_missing_returns(days, limit, repair=False)` (para odoo shell) lista
+  ventas ML canceladas con salida hecha sin devolución, con el mismo criterio que la cancelación, separando FULL / modo
+  `none` / salteadas por motivo; `repair=True` corre el paso de mercadería de la cancelación en savepoint por venta.
+- **Ruido:** «Warning adding sale.order. Normally a pack order.» a DEBUG (flujo normal de los packs). El 403 de
+  `GET /shipments/<id>/sla` se recuerda 24 h por envío (por proceso) y no se vuelve a pedir en cada corrida.
+- Sin cambios de vistas ni de datos XML. Tests `meli_p26661` (en meli_oerp_multiple).
+
 ## 18.0.26.660 — 17-dic-2026 · Re-sync de estados por partes: corte por tiempo entre pedidos
 - `mercadolibre.orders.orders_resync_status` acepta por **contexto** (no por firma: un override con la firma vieja sigue
   andando) `meli_cron_deadline` (`time.monotonic()` límite) y `meli_resync_pass_start` (inicio de la pasada de la cuenta).
