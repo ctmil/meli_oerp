@@ -325,6 +325,35 @@ except ImportError:
     psycopg2_errors = None
 from .versions import *
 
+try:
+    import psycopg2.extensions as _pg_ext
+
+    class MeliConfirmAborted(psycopg2_errors.SerializationFailure):
+        """26.661 - confirm_ml dejo la transaccion ABORTADA sin levantar (un except ancho se trago
+        el error de base). Hereda de SerializationFailure para que los llamadores que ya
+        reintentan choques de concurrencia (orders_query_iterate) la traten igual: rollback y
+        transaccion nueva, en vez de seguir escribiendo sobre una transaccion muerta."""
+except Exception:  # pragma: no cover
+    _pg_ext = None
+
+    class MeliConfirmAborted(Exception):
+        pass
+
+
+def _meli_cr_in_error(cr):
+    """26.661 - True si la transaccion del cursor esta abortada (cualquier SQL siguiente fallaria
+    con 'current transaction is aborted')."""
+    if _pg_ext is None:
+        return False
+    for obj in (cr, getattr(cr, '_cursor', None)):
+        cnx = getattr(obj, '_cnx', None)
+        if cnx is not None:
+            try:
+                return cnx.get_transaction_status() == _pg_ext.TRANSACTION_STATUS_INERROR
+            except Exception:
+                return False
+    return False
+
 
 def _meli_norm_name(s):
     """Normaliza un nombre para comparar: minúsculas, sin acentos, espacios colapsados.
@@ -823,6 +852,96 @@ class sale_order(models.Model):
 
     meli_order = fields.Many2one( 'mercadolibre.orders',string="Meli Orden", compute="_get_meli_order", store=True, index=True )
     meli_buyer =  fields.Many2one( "mercadolibre.buyers",string="Meli Comprador", compute="_get_meli_order", store=True, index=True)
+    def _meli_confirm_ml_guarded(self, meli=None, config=None):
+        """26.661 - confirm_ml de UNA venta sin dejar la transaccion envenenada para lo que sigue.
+
+        No es un savepoint alrededor de confirm_ml a proposito: confirm_ml (meli_oerp_accounting)
+        hace cr.commit() despues de postear una factura electronica, y un commit destruye los
+        savepoints abiertos (el RELEASE fallaria con 'savepoint does not exist' DESPUES de una
+        confirmacion exitosa). En cambio:
+        - si confirm_ml levanta un choque de concurrencia (serializacion / deadlock) o una
+          transaccion abortada, se deja constancia y se propaga: el llamador hace rollback y la
+          orden se reintenta completa en una transaccion nueva (orders_query_iterate reintenta 3x);
+        - si confirm_ml VUELVE con la transaccion abortada (un except adentro se trago el error de
+          base), se levanta MeliConfirmAborted en vez de seguir escribiendo (chatter, cancelacion,
+          sello) sobre una transaccion muerta, que es lo que producia la cascada de
+          'current transaction is aborted'."""
+        try:
+            res = self.confirm_ml(meli=meli, config=config)
+        except Exception as e:
+            if psycopg2_errors is not None and isinstance(e, (psycopg2_errors.SerializationFailure,
+                                                               psycopg2_errors.DeadlockDetected,
+                                                               psycopg2_errors.InFailedSqlTransaction)):
+                _logger.warning("confirm_ml %s: choque de base (%s) — se corta la orden y se reintenta completa "
+                                "en una transaccion nueva.", self.name, type(e).__name__)
+            raise
+        if _meli_cr_in_error(self.env.cr):
+            _logger.warning("confirm_ml %s: la transaccion quedo ABORTADA adentro (error de base tragado) — se "
+                            "corta la orden y se reintenta completa en una transaccion nueva.", self.name)
+            raise MeliConfirmAborted("confirm_ml %s dejo la transaccion abortada" % self.name)
+        return res
+
+    @api.model
+    def meli_audit_missing_returns(self, days=30, limit=500, repair=False):
+        """26.661 - Ventas ML CANCELADAS con una salida HECHA que todavia no tiene devolucion.
+
+        Para correr a mano (odoo shell). Sirve para revisar las cancelaciones que fallaron con
+        KeyError 'stock.return.picking' (20.0, corregido en _meli_return_done_pickings): la venta
+        se cancelo pero el stock no volvio. Usa el MISMO criterio de "ya devuelta" que la
+        cancelacion (_meli_cancel_return_pending_pickings: una devolucion cancelada a mano cuenta
+        como resuelta) y separa lo que la politica del cliente decide NO devolver:
+          - 'full': envio FULL sin meli_oerp.cancel_return_full (el stock lo maneja ML);
+          - 'modo_none': mercadolibre_return_mode = none;
+          - 'salteadas_por_motivo': meli_cancel_return_skipped (motivo fuera de la lista).
+        'pendientes' = las que la cancelacion SI tendria que haber devuelto.
+        Con repair=True, a cada pendiente se le corre el paso de mercaderia de la cancelacion
+        (_meli_cancel_goods_return, respeta motivos y modo) en un savepoint; quien llama hace
+        env.cr.commit(). Sin repair no escribe nada.
+            env['sale.order'].meli_audit_missing_returns(days=10)
+            env['sale.order'].meli_audit_missing_returns(days=10, repair=True); env.cr.commit()
+        """
+        cutoff = fields.Datetime.now() - timedelta(days=days)
+        orders = self.env['sale.order'].sudo().search([
+            ('meli_order_id', '!=', False),
+            ('meli_status', '=', 'cancelled'),
+            ('date_order', '>=', cutoff),
+            ('picking_ids.state', '=', 'done'),
+        ], order='date_order asc, id asc', limit=limit)
+        report = {'revisadas': len(orders), 'pendientes': [], 'full': [], 'modo_none': [],
+                  'salteadas_por_motivo': [], 'reparadas': [], 'errores': []}
+        for so in orders:
+            pending = so._meli_cancel_return_pending_pickings()
+            if not pending:
+                continue
+            entry = "%s (%s)" % (so.name, ", ".join(pending.mapped('name')))
+            config = so._meli_cancel_config()
+            if so.is_meli_order_fulfillment() and not so._meli_cancel_return_full_on():
+                report['full'].append(entry)
+                continue
+            if so._meli_return_mode(config) == 'none':
+                report['modo_none'].append(entry)
+                continue
+            if so.meli_cancel_return_skipped:
+                report['salteadas_por_motivo'].append(entry)
+                continue
+            report['pendientes'].append(entry)
+            if repair:
+                try:
+                    with self.env.cr.savepoint():
+                        so._meli_cancel_goods_return(config=config, return_config=config)
+                    if so._meli_cancel_return_pending_pickings():
+                        report['errores'].append(entry + ": sigue sin devolucion")
+                    else:
+                        report['reparadas'].append(so.name)
+                except Exception as e:
+                    report['errores'].append("%s: %s" % (entry, str(e)[:200]))
+        _logger.info("meli_audit_missing_returns: revisadas=%s pendientes=%s full=%s modo_none=%s "
+                     "salteadas_por_motivo=%s reparadas=%s errores=%s (repair=%s)",
+                     report['revisadas'], len(report['pendientes']), len(report['full']),
+                     len(report['modo_none']), len(report['salteadas_por_motivo']),
+                     len(report['reparadas']), len(report['errores']), repair)
+        return report
+
     meli_buyer_name =  fields.Char( string="Meli Comprador Nombre", compute="_get_meli_order", search=_search_meli_buyer_name, store=True, index=True )
     # Nickname e ID del comprador ML, almacenados+indexados en la propia sale.order para
     # poder buscarlos/filtrarlos directo (ej. nickname "COMPRADOR123", id "123456789").
@@ -5334,6 +5453,11 @@ class mercadolibre_orders(models.Model):
         }
         if "pack_id" in order_json and order_json["pack_id"]:
             order_fields['pack_id'] = order_json["pack_id"]
+        # 26.661: last_updated de ML (ver meli_last_updated / _meli_order_json_unchanged)
+        if order_json.get("last_updated"):
+            _lu = ml_datetime(order_json["last_updated"])
+            if _lu:
+                order_fields['meli_last_updated'] = _lu
         if 'tags' in order_json:
             order_fields["tags"] = order_json["tags"]
             if 'pack_order' in order_json["tags"]:
@@ -7425,7 +7549,8 @@ class mercadolibre_orders(models.Model):
 
         #check error
         if not sorder:
-            _logger.warning("Warning adding sale.order. Normally a pack order." )
+            # 26.661: flujo normal de las sub-ordenes de un pack => DEBUG (era WARNING, ruido).
+            _logger.debug("Warning adding sale.order. Normally a pack order." )
             # Pack sub-order: meli_order_fields was not written to any SO.
             # If we resolved a billing child different from the buyer parent,
             # propagate partner_invoice_id to the pack SO so meli_create_invoice
@@ -8192,7 +8317,7 @@ class mercadolibre_orders(models.Model):
                     pass;
 
             #if (config.mercadolibre_order_confirmation!="manual"):
-            sorder.confirm_ml( meli=meli, config=config )
+            sorder._meli_confirm_ml_guarded( meli=meli, config=config )
 
             if (sorder.meli_status=="cancelled" and sorder.state in ["draft","sale","sent","done"]):
                 cancel_msg = "Orden cancelada por MercadoLibre."
@@ -8359,7 +8484,7 @@ class mercadolibre_orders(models.Model):
                         #_logger.info(orders_update_order order.journal_id: "+str(order.sale_order.journal_id))
                 if order.sale_order:
                     if (config.mercadolibre_order_confirmation!="manual"):
-                        order.sale_order.confirm_ml( meli=meli, config=config )
+                        order.sale_order._meli_confirm_ml_guarded( meli=meli, config=config )
                 pass;
                 #raise e
 
@@ -8435,7 +8560,9 @@ class mercadolibre_orders(models.Model):
                             offset_next = 0
                             if orders_limit and orders_json["paging"]["total"] > (offset + orders_json["paging"]["limit"]):
                                 # Dejar CONSTANCIA del truncamiento: hasta ahora era invisible.
-                                _logger.warning(
+                                # 26.661: INFO (no WARNING): las sin cambios ya no se reprocesan y si la
+                                # pagina entera es nueva se pagina (ver _MELI_QUERY_MAX_PAGES abajo).
+                                _logger.info(
                                     "orders_query_iterate: ventana TRUNCADA por mercadolibre_cron_orders_limit=%s "
                                     "(ML reporta %s ordenes, se procesan las %s mas nuevas). Las que quedan afuera "
                                     "NO se reintentan por esta via; si alguna quedo sin facturar depende del cron "
@@ -8446,10 +8573,18 @@ class mercadolibre_orders(models.Model):
                         #_logger.info(offset_next:"+str(offset_next))
 
         #_logger.info( orders_json )
+        _page_seen = _page_skipped = 0
         if "results" in orders_json:
             for order_json in orders_json["results"]:
                 if order_json:
                     pdata = {"id": False, "order_json": order_json}
+                    if not fetch_id_only:
+                        _page_seen += 1
+                        # 26.661: la orden ya existe con venta y ML no la cambio desde la ultima vez
+                        # => no se reprocesa (antes: las N mas nuevas se re-escribian en cada corrida).
+                        if self._meli_order_json_unchanged(order_json):
+                            _page_skipped += 1
+                            continue
                     if "id" in order_json and fetch_id_only:
 
                         #_logger.info( order_json["id"] )
@@ -8505,10 +8640,46 @@ class mercadolibre_orders(models.Model):
                                 MeliRollback( self )
                                 break
 
+        if not fetch_id_only and _page_seen:
+            _logger.info("orders_query_iterate: offset=%s pagina=%s ordenes, sin cambios (salteadas)=%s",
+                         offset, _page_seen, _page_skipped)
+        # 26.661: con limite explicito, se pagina con offset SOLO mientras la pagina entera fue
+        # nueva/cambiada (la ventana podia estar truncando ventas) y hasta _MELI_QUERY_MAX_PAGES.
+        # Si en la pagina ya aparecen ordenes sin cambios, lo de mas atras ya estaba procesado.
+        if (not offset_next and orders_limit and not fetch_id_only and _page_seen
+                and _page_skipped == 0 and "paging" in orders_json
+                and (orders_json["paging"].get("total") or 0) > offset + _page_seen
+                and (offset // max(int(orders_limit), 1)) + 1 < self._MELI_QUERY_MAX_PAGES):
+            offset_next = offset + _page_seen
+
         if (offset_next>0):
             __fetch_ids = self.orders_query_iterate( offset=offset_next, meli=meli, config=config, fetch_id_only=fetch_id_only, fetch_ids=__fetch_ids )
 
         return __fetch_ids
+
+    _MELI_QUERY_MAX_PAGES = 5
+
+    def _meli_order_json_unchanged(self, order_json):
+        """26.661 - True si la orden ya existe en Odoo CON venta, tiene guardado `meli_last_updated`
+        y ML no trae un `last_updated` mas nuevo. Ante cualquier duda (sin dato, sin venta, sin
+        registro, error de parseo) devuelve False = se procesa como siempre. Forzar el reproceso:
+        contexto meli_force_reprocess=True."""
+        if self.env.context.get("meli_force_reprocess"):
+            return False
+        oid = order_json.get("id")
+        lu = order_json.get("last_updated")
+        if not oid or not lu:
+            return False
+        rec = self.env["mercadolibre.orders"].sudo().search([("order_id", "=", str(oid))], limit=1)
+        if not rec or not rec.sale_order or not rec.meli_last_updated:
+            return False
+        ml_lu = ml_datetime(lu)
+        if not ml_lu:
+            return False
+        try:
+            return fields.Datetime.to_datetime(ml_lu) <= rec.meli_last_updated
+        except Exception:
+            return False
 
     def orders_query_recent( self, meli=None, config=None, fetch_id_only=False ):
 
@@ -8578,7 +8749,7 @@ class mercadolibre_orders(models.Model):
                                 cancel_msg += " Motivo: %s" % order.status_detail
                             sorder.meli_cancel_with_detail(cancel_msg, order_json=order_json, meli=meli, config=config)
                     else:
-                        order.sale_order.confirm_ml(meli=meli,config=config)
+                        order.sale_order._meli_confirm_ml_guarded(meli=meli,config=config)
 
     def orders_resync_status( self, meli=None, config=None, account=None ):
         """un caso - Re-sincroniza el ESTADO de los pedidos MeLi recientes que siguen
@@ -8999,6 +9170,9 @@ class mercadolibre_orders(models.Model):
     # orden en ML. El barrido rota por este campo (asc nulls first) para recorrer
     # la ventana entera en vez de re-consultar siempre las mismas mas viejas.
     meli_status_checked_at = fields.Datetime(string='Estado ML revisado', index=True, copy=False, readonly=True)
+    # 26.661 - `last_updated` de ML guardado al procesar la orden: el barrido de importacion
+    # (orders_query_iterate) saltea las que ya existen con venta y no cambiaron en ML.
+    meli_last_updated = fields.Datetime(string='Ultima actualizacion en ML', copy=False, readonly=True)
 
 
     def search_order_order_product(self, operator, value):
