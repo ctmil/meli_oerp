@@ -31,6 +31,11 @@ import hashlib
 import logging
 _logger = logging.getLogger(__name__)
 
+# 26.661: envios cuyo GET /shipments/<id>/sla dio 403 -> monotonic del 403 (por proceso, TTL 24 h).
+from time import monotonic as _sla_mono
+_MELI_SLA_403 = {}
+_MELI_SLA_403_TTL = 24 * 3600
+
 from urllib.request import urlopen
 import requests
 import base64
@@ -1789,13 +1794,26 @@ class mercadolibre_shipment(models.Model):
                 # GET /shipments/{id}/sla -> expected_date. Sólo para envíos todavía
                 # por despachar, con timeout corto, y cualquier falla deja el campo
                 # como estaba: nunca rompe el fetch.
-                if (not ship_fields.get("estimated_handling_limit")
+                # 26.661: un 403 de /sla (envio que el token no puede ver) se recuerda 24 h por
+                # envio y no se vuelve a pedir en cada corrida (era ruido repetido en el log).
+                _sla_key = (self.env.cr.dbname, str(ship_id))
+                _sla_403_at = _MELI_SLA_403.get(_sla_key)
+                if _sla_403_at and (_sla_mono() - _sla_403_at) < _MELI_SLA_403_TTL:
+                    _sla_skip = True
+                else:
+                    _sla_skip = False
+                    _MELI_SLA_403.pop(_sla_key, None)
+                if (not _sla_skip and not ship_fields.get("estimated_handling_limit")
                         and meli.access_token != "PASIVA"
                         and ship_json.get("status") in ("pending", "handling", "ready_to_ship")):
                     try:
                         ressla = meli.get("/shipments/" + str(ship_id) + "/sla",
                                           {'access_token': meli.access_token, 'timeout': 5})
                         sla_json = ressla and ressla.json()
+                        if isinstance(sla_json, dict) and str(sla_json.get("status")) == "403":
+                            if len(_MELI_SLA_403) > 5000:
+                                _MELI_SLA_403.clear()
+                            _MELI_SLA_403[_sla_key] = _sla_mono()
                         sla_date = isinstance(sla_json, dict) and sla_json.get("expected_date")
                         sla_ehl = sla_date and ml_datetime(sla_date)
                         if sla_ehl:
