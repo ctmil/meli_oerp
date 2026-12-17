@@ -1,5 +1,15 @@
 # meli_oerp - Changelog
 
+## 16.0.26.660 — 17-dic-2026 · Re-sync de estados por partes: corte por tiempo entre pedidos
+- `mercadolibre.orders.orders_resync_status` acepta por **contexto** (no por firma: un override con la firma vieja sigue
+  andando) `meli_cron_deadline` (`time.monotonic()` límite) y `meli_resync_pass_start` (inicio de la pasada de la cuenta).
+  Con deadline se mira **antes de cada pedido**; al vencer corta, no arranca el re-decidir de «esperando retorno» (va a la
+  red), sella lo revisado y devuelve `cut=True`. Lo no revisado queda al frente de la rotación (`meli_status_checked_at`).
+- Con `meli_resync_pass_start` excluye los pedidos ya revisados en esa pasada y los descuenta del límite: una pasada cortada
+  en varias vueltas revisa lo mismo que una entera. `limit` agotado ⇒ recordset vacío (no `search(limit=0)` = sin límite).
+- **Sin esas claves el barrido es idéntico al anterior.** Lo usa el dispatcher multi-cuenta de meli_oerp_multiple 26.660.
+  Tests `meli_p660` (en meli_oerp_multiple).
+
 ## 16.0.26.654 — 12-dic-2026 · Con GTIN no se manda «Motivo de GTIN vacío» (EMPTY_GTIN_REASON)
 - Con el fallback de 26.653 una variante puede tener GTIN (código padre / componente del kit) y a la vez la línea de atributo
   «Motivo de GTIN vacío» cargada como rodeo: el camino clásico mandaba los dos y ML puede rechazar el par.
