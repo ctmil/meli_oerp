@@ -8835,10 +8835,31 @@ class mercadolibre_orders(models.Model):
         # `limit` del borde de la ventana y una cancelacion se veia recien a ~N dias.
         # Ahora primero las nunca revisadas, despues las revisadas hace mas tiempo; a
         # igualdad, las mas viejas. Cada ciclo avanza `limit` posiciones en la ventana.
-        candidates = self.search(domain, order="meli_status_checked_at asc nulls first, date_created asc", limit=query_limit)
+        # 26.660 (cron por partes): presupuesto de tiempo y cursor de la pasada, por CONTEXTO
+        # (no por firma: un override con la firma vieja sigue andando). Sin estas claves el
+        # barrido es identico al de siempre.
+        # - meli_cron_deadline: time.monotonic() hasta el que se puede seguir. Se mira ANTES
+        #   de cada pedido; al pasarlo se corta y se informa cut=True. Lo no revisado queda
+        #   sin sellar al frente de la rotacion (meli_status_checked_at): ese es el cursor
+        #   por pedido, no hace falta otro.
+        # - meli_resync_pass_start: inicio de la pasada de ESTA cuenta (cursor del dispatcher
+        #   de meli_oerp_multiple). Al retomar se excluyen los ya revisados en la pasada y se
+        #   descuentan del limite: la pasada cortada en N vueltas revisa lo mismo que una entera.
+        deadline = self.env.context.get("meli_cron_deadline")
+        pass_start = self.env.context.get("meli_resync_pass_start")
+        if pass_start:
+            done_in_pass = self.search_count(domain + [("meli_status_checked_at", ">=", pass_start)])
+            query_limit = max(query_limit - done_in_pass, 0)
+            domain = domain + ["|", ("meli_status_checked_at", "=", False), ("meli_status_checked_at", "<", pass_start)]
+        if query_limit > 0:
+            candidates = self.search(domain, order="meli_status_checked_at asc nulls first, date_created asc", limit=query_limit)
+        else:
+            # limit=0 en search() es "sin limite": la pasada ya cumplio su cupo.
+            candidates = self.browse()
 
         Autocommit(self, False)
         checked = changed = cancelled = 0
+        cut = False
         # un caso: ids revisados SIN cambios (o que ML no devuelve) -> se sellan al final
         # en una transaccion corta aparte (ver _meli_mark_status_checked).
         unchanged_ids = []
@@ -8849,6 +8870,9 @@ class mercadolibre_orders(models.Model):
         ship_checked = 0
         ship_seen = set()  # carrito: varias ordenes comparten envio -> 1 GET por envio
         for order in candidates:
+            if deadline and _mono() >= deadline:
+                cut = True
+                break
             try:
                 response = meli.get("/orders/"+str(order.order_id), {'access_token': meli.access_token})
                 order_json = response.json()
@@ -8916,7 +8940,11 @@ class mercadolibre_orders(models.Model):
         # vuelven a decidir con una foto nueva hasta que el envio vuelva. Acotado por el
         # mismo limite; sin cuentas con ese estado, esto es una query vacia.
         waiting = 0
-        if "meli_cancel_waiting_return" in self.env["sale.order"]._fields:
+        # 26.660: con el presupuesto vencido no se arranca el re-decidir (va a la red); queda
+        # para la vuelta que termine esta cuenta.
+        if deadline and not cut and _mono() >= deadline:
+            cut = True
+        if not cut and "meli_cancel_waiting_return" in self.env["sale.order"]._fields:
             wdom = [
                 ("sale_order", "!=", False),
                 ("sale_order.meli_cancel_waiting_return", "=", True),
@@ -8942,8 +8970,8 @@ class mercadolibre_orders(models.Model):
             _logger.info("orders_resync_status: cuenta=%s envios consultados=%s cambiados=%s aplicados=%s",
                          (account and account.name) or "-", ship_checked, len(ship_updates), ship_applied)
         marked = self._meli_mark_status_checked(unchanged_ids)
-        _logger.info("orders_resync_status: cuenta=%s checked=%s changed=%s cancelled=%s waiting_return=%s marked=%s (days=%s limit=%s)", (account and account.name) or "-", checked, changed, cancelled, waiting, marked, days, query_limit)
-        return {"checked": checked, "changed": changed, "cancelled": cancelled, "waiting_return": waiting, "marked": marked}
+        _logger.info("orders_resync_status: cuenta=%s checked=%s changed=%s cancelled=%s waiting_return=%s marked=%s cut=%s (days=%s limit=%s)", (account and account.name) or "-", checked, changed, cancelled, waiting, marked, cut, days, query_limit)
+        return {"checked": checked, "changed": changed, "cancelled": cancelled, "waiting_return": waiting, "marked": marked, "cut": cut}
 
     def _meli_mark_status_checked(self, order_ids):
         """un caso - Sella meli_status_checked_at=now en las ordenes revisadas SIN cambios.
