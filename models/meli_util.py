@@ -1496,6 +1496,35 @@ class MeliUtil(models.AbstractModel):
             return False
         return str(val).strip().lower() in ('1', 'true', 't', 'yes')
 
+    # 26.663: opt-in para renovar el token en una base neutralizada. Modo mono-cuenta
+    # (credenciales en la compañía) = este parámetro; multi-cuenta = el campo de la cuenta
+    # mercadolibre.account.meli_allow_refresh_neutralized (meli_oerp_multiple). Ambos los
+    # apaga data/neutralize.sql: un duplicado nuevo NUNCA hereda el opt-in.
+    MELI_ALLOW_REFRESH_NEUTRALIZED_PARAM = 'meli_oerp.allow_refresh_neutralized'
+
+    def _meli_refresh_blocked_neutralized(self, account=None):
+        """True si NO se debe renovar el token: base neutralizada y sin opt-in.
+
+        La guarda existe para que un staging copiado de producción no rote el refresh_token
+        de PRODUCCIÓN. El opt-in es para la copia que hizo SU PROPIO login a ML (producción
+        sin cuenta ML, o una cuenta de test): ahí renovar no le roba nada a nadie.
+        - account (mercadolibre.account): decide su campo meli_allow_refresh_neutralized.
+        - sin account (mono-cuenta): decide el ir.config_parameter de arriba.
+        """
+        if not self._meli_is_neutralized():
+            return False
+        try:
+            if account:
+                acc = account[:1].sudo()
+                if 'meli_allow_refresh_neutralized' in acc._fields:
+                    return not acc.meli_allow_refresh_neutralized
+                return True
+            val = self.env['ir.config_parameter'].sudo().get_param(
+                self.MELI_ALLOW_REFRESH_NEUTRALIZED_PARAM)
+        except Exception:
+            return True
+        return str(val).strip().lower() not in ('1', 'true', 't', 'yes')
+
     def _meli_log_neutralized_skip(self):
         """Loguea una sola vez por proceso que se omite el refresh por neutralización."""
         global _NEUTRALIZED_REFRESH_LOGGED
@@ -1674,8 +1703,10 @@ class MeliUtil(models.AbstractModel):
                                     pass;
                             logs+= str(message)+"\n"
                             _logger.info("message: " +str(message))
-                            if self._meli_is_neutralized():
-                                # DB neutralizada (staging/duplicado en Odoo.sh): NUNCA rotar el refresh_token.
+                            if self._meli_refresh_blocked_neutralized():
+                                # DB neutralizada (staging/duplicado en Odoo.sh) SIN opt-in: NUNCA rotar el refresh_token.
+                                # (26.663: con el parámetro meli_oerp.allow_refresh_neutralized la copia que hizo
+                                # su propio login renueva como producción.)
                                 # El POST grant_type=refresh_token lo rota server-side en ML y le robaría la
                                 # sesión a PRODUCCIÓN. needlogin_state ya quedó True arriba; el entorno de test
                                 # puede seguir LEYENDO con el access_token vigente hasta que expire (aceptable).

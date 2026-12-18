@@ -235,7 +235,8 @@ class res_company(models.Model):
         return "MLA"
 
     def get_meli_state( self ):
-        if self.env['meli.util']._meli_is_neutralized():
+        if self.env['meli.util']._meli_refresh_blocked_neutralized():
+            # (26.663: salvo opt-in meli_oerp.allow_refresh_neutralized de la copia con login propio)
             # Cron "Get Meli State" en DB neutralizada: no-op, no leer ni refrescar,
             # para no arriesgar la rotación del token de PRODUCCIÓN. Pero el compute
             # SI debe asignar el campo en todos los registros de self (lo exige Odoo,

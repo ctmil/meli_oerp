@@ -1,5 +1,13 @@
 # meli_oerp - Changelog
 
+## 18.0.26.663 — 18-dic-2026 · Opt-in para renovar el token en base de prueba (base neutralizada)
+- Helper `meli.util._meli_refresh_blocked_neutralized(account=None)`: True sólo si la base está neutralizada y no hay
+  opt-in. Con cuenta (meli_oerp_multiple) decide el campo `meli_allow_refresh_neutralized`; sin cuenta (mono-cuenta,
+  credenciales en la compañía) decide el `ir.config_parameter` **`meli_oerp.allow_refresh_neutralized`** (True/1).
+- La guarda de `get_new_instance` (compañía) y la del cron «Get Meli State» (`res.company.get_meli_state`) usan el helper:
+  sin opt-in el comportamiento es el de siempre.
+- `data/neutralize.sql`: borra el parámetro en cada neutralización (un duplicado nuevo nunca lo hereda).
+
 ## 18.0.26.662 — 18-dic-2026 · Índices en mercadolibre.orders y menos lecturas del reintento sin items
 - **Índices:** `mercadolibre.orders.sale_order` y `.shipping_id` pasan a `index='btree_not_null'`. Las búsquedas por venta
   (`_meli_sale_ml_orders`, en cada cancelación/confirmación) y por envío + compañía (costo de envío del vendedor) leían la
