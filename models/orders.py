@@ -9053,7 +9053,9 @@ class mercadolibre_orders(models.Model):
     name = fields.Char(string='Order Name',index=True)
     order_id = fields.Char(string='Order Id',index=True)
     pack_id = fields.Char(string='Pack Id',index=True)
-    sale_order = fields.Many2one('sale.order',string="Sale Order",help='Pedido de venta de Odoo')
+    # 26.662: indexado. `_meli_sale_ml_orders` busca por sale_order en cada venta (sin indice
+    # leia la tabla entera en cada llamada).
+    sale_order = fields.Many2one('sale.order',string="Sale Order",help='Pedido de venta de Odoo', index='btree_not_null')
 
     # Post-sale buyer messages: how many UNREAD messages this order has in ML.
     # Refreshed from GET /messages/unread (role=seller, tag=post_sale). A count
@@ -9265,7 +9267,9 @@ class mercadolibre_orders(models.Model):
                                      sa, pay.payment_id, order.order_id)
 
     shipping = fields.Text(string="Shipping")
-    shipping_id = fields.Char(string="Shipping id")
+    # 26.662: indexado. El costo de envio del vendedor busca las ordenes del mismo envio
+    # (shipping_id + company_id); shipping_id es casi unico, el indice simple alcanza.
+    shipping_id = fields.Char(string="Shipping id", index='btree_not_null')
     shipment = fields.Many2one('mercadolibre.shipment',string='Shipment', index='btree_not_null')
     shipment_logistic_type = fields.Char(string="Logistic Type",index=True)
 

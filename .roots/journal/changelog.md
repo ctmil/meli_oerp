@@ -1,5 +1,15 @@
 # meli_oerp - Changelog
 
+## 20.0.26.662 — 18-dic-2026 · Índices en mercadolibre.orders y menos lecturas del reintento sin items
+- **Índices:** `mercadolibre.orders.sale_order` y `.shipping_id` pasan a `index='btree_not_null'`. Las búsquedas por venta
+  (`_meli_sale_ml_orders`, en cada cancelación/confirmación) y por envío + compañía (costo de envío del vendedor) leían la
+  tabla entera en cada llamada. `shipping_id` es casi único: el índice simple alcanza, no hace falta uno compuesto con
+  `company_id`. El `-u` crea los dos índices (CREATE INDEX normal; en tablas de decenas de miles de filas, segundos).
+- **Reintento de órdenes sin items:** la búsqueda no es indexable (NOT EXISTS sobre los items) y recorre las órdenes de la
+  cuenta. Si da vacía, el cron no la repite para esa cuenta/compañía durante 30 min (por proceso; sólo con `commit=True`,
+  el camino del cron). Con resultados se busca siempre.
+- Sin cambios de vistas ni de datos XML. Tests `meli_p26662` (en meli_oerp_multiple).
+
 ## 20.0.26.661 — 17-dic-2026 · Importación sin reproceso, guarda de confirm_ml, auditoría de devoluciones, menos ruido
 - **Cron de pedidos sin reproceso:** `mercadolibre.orders.meli_last_updated` (nuevo, Datetime) guarda el `last_updated` de ML.
   `orders_query_iterate` (paso «consulta» del cron de pedidos, `date_desc` + `mercadolibre_cron_orders_limit`) saltea las
