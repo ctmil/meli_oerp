@@ -54,6 +54,9 @@ class TestCancelStockHold(TransactionCase):
         super().setUp()
         setattr(self.env.cr, MCS._PENDING_ATTR, None)
         self.company.mercadolibre_cancel_stock_mode = "republish"
+        # 26.664: la republicación sólo corre con «Publicar Stock» prendido y base no neutralizada.
+        self.company.mercadolibre_cron_post_update_stock = True
+        self.env["ir.config_parameter"].sudo().set_param("database.is_neutralized", False)
 
     def _so(self, **kw):
         type(self)._n += 1
