@@ -16,10 +16,18 @@ GTIN y reintento de ordenes de ML que quedaron SIN items.
    que una orden que no se puede completar no ocupe la cola para siempre.
 """
 import logging
+import time
 
 from odoo import api, fields, models
 
 _logger = logging.getLogger(__name__)
+
+# 26.662: la busqueda de ordenes sin items no se puede indexar (NOT EXISTS sobre los items) y
+# recorre todas las ordenes de la cuenta. El cron la corre en cada pasada; cuando da vacia, no
+# se repite para esa cuenta/compania hasta pasados _MELI_ITEMS_RETRY_EMPTY_TTL segundos.
+# Solo en el camino del cron (commit=True); por proceso (cada worker tiene el suyo).
+_MELI_ITEMS_RETRY_EMPTY = {}
+_MELI_ITEMS_RETRY_EMPTY_TTL = 1800
 
 from .gtin import meli_gtin_keys, meli_item_gtins  # noqa: F401
 
@@ -82,11 +90,21 @@ class MercadolibreOrdersItemsRetry(models.Model):
         `orders_update_order` base hace su propio rollback al fallar y eso rompe un savepoint
         abierto. `commit=False` solo para tests (TransactionCase no admite commit/rollback)."""
         company = (config and 'company_id' in config._fields and config.company_id) or config or self.env.company
+        cache_key = (self.env.cr.dbname, account and account.id or False,
+                     company and getattr(company, 'id', False) or False, max_retries)
         if commit:
+            seen = _MELI_ITEMS_RETRY_EMPTY.get(cache_key)
+            if seen and time.monotonic() - seen < _MELI_ITEMS_RETRY_EMPTY_TTL:
+                return {'retried': 0, 'completed': 0}
             self.env.cr.commit()
         orders = self.search(self._meli_orders_without_items_domain(account=account, company=company,
                                                                     max_retries=max_retries),
                              order='meli_items_retry_count asc, id asc', limit=limit)
+        if commit:
+            if orders:
+                _MELI_ITEMS_RETRY_EMPTY.pop(cache_key, None)
+            else:
+                _MELI_ITEMS_RETRY_EMPTY[cache_key] = time.monotonic()
         retried = completed = 0
         for oid in orders.ids:
             order = self.browse(oid)
