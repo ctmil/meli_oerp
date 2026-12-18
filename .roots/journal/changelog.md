@@ -1,5 +1,14 @@
 # meli_oerp - Changelog
 
+## 20.0.26.665 — 19-dic-2026 · Contactos genéricos de la config: sin write redundante de meli_update_forbidden (bug de flota)
+- **Bug** (reportado por el dev de un cliente): al importar cada pedido, `shipment.py` y `orders.py` asignaban
+  `meli_update_forbidden = True` a los contactos genéricos de la config (`mercadolibre_contact_partner`,
+  `_invoice_partner`, `_shipping_partner`) **aunque ya valiera True**. El ORM escribe igual (`write_date`/`write_uid`), así
+  que dos importaciones concurrentes se disputaban la misma fila de `res.partner` ⇒ `could not serialize access`.
+- **Fix:** se asigna sólo si todavía no está marcado (`if p and not p.meli_update_forbidden`). Sin cambio funcional: el
+  contacto queda marcado igual la primera vez. En esta serie: `models/shipment.py:1983/1988/1993`, `models/orders.py:7188/7193/7198`.
+- Sin migración ni cambio de datos.
+
 ## 20.0.26.664 — 18-dic-2026 · La venta cancelada ya no escribe stock en ML si no corresponde (bug de flota)
 - **Bug:** al importar (o actualizar) una orden que en ML está cancelada, la venta se cancela en Odoo y
   `_meli_cancel_stock_followup` (26.412) publicaba después del commit el stock de Odoo de sus productos
