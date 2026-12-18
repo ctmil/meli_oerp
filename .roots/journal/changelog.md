@@ -1,5 +1,26 @@
 # meli_oerp - Changelog
 
+## 19.0.26.664 — 18-dic-2026 · La venta cancelada ya no escribe stock en ML si no corresponde (bug de flota)
+- **Bug:** al importar (o actualizar) una orden que en ML está cancelada, la venta se cancela en Odoo y
+  `_meli_cancel_stock_followup` (26.412) publicaba después del commit el stock de Odoo de sus productos
+  (`meli_stock_post_after_commit` → `product_post_stock`), en `republish` y también en `hold` (publicaba 0), **sin mirar
+  «Publicar Stock» ni si la base está neutralizada**. Un cliente con la publicación de stock apagada recibía escrituras
+  de stock en ML con cada cancelada importada, y un staging conectado a la cuenta real le pisaba el stock real.
+- **Fix:** `sale.order._meli_cancel_stock_post_skip_reason(config)` decide antes de encolar la publicación:
+  - base neutralizada ⇒ **nunca** (en 18.0 también con el opt-in 26.663 del token, que en esta serie todavía no está);
+  - «Publicar Stock» (`mercadolibre_cron_post_update_stock`) apagado ⇒ no. Manda la primera fuente que tiene el campo:
+    config del flujo (la de la cuenta con meli_oerp_multiple) › su compañía › la de la venta › la del entorno. Es la
+    misma llave que respeta el push de stock por cron; **no** es `publish_stock` («Publicar Stock Avanzado», el modo
+    por ubicaciones), que apagado sólo significa «calcular sin ubicaciones».
+  - Log `meli_cancel_stock: se omite republicar stock en ML de la venta <id> (<SO>): <motivo>`.
+  - Segunda guarda en `meli_stock_post_now`: en base neutralizada no publica nada (cualquier llamador).
+  - Con `hold` la retención local (`meli_stock_hold`) se marca igual: es dato de Odoo, sin red.
+- Tests `meli_26664_cancel_stock_gate` (8): «Publicar Stock» apagado ⇒ 0 llamadas (republish y hold); la config de la
+  cuenta manda sobre la compañía; neutralizada ⇒ 0 aun con el opt-in del token, y 0 en `meli_stock_post_now`; prendido +
+  base normal ⇒ comportamiento de siempre. `test_26412` fija la precondición (Publicar Stock prendido, base normal).
+- Port 1:1 de 18.0 (el archivo era idéntico en las 5 series). Esta serie pasa de 26.662 a 26.664: el 26.663 (opt-in del
+  token en base neutralizada) por ahora sólo está en 18.0.
+
 ## 19.0.26.662 — 18-dic-2026 · Índices en mercadolibre.orders y menos lecturas del reintento sin items
 - **Índices:** `mercadolibre.orders.sale_order` y `.shipping_id` pasan a `index='btree_not_null'`. Las búsquedas por venta
   (`_meli_sale_ml_orders`, en cada cancelación/confirmación) y por envío + compañía (costo de envío del vendedor) leían la
