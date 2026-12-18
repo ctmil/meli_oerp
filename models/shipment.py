@@ -2027,15 +2027,18 @@ class mercadolibre_shipment(models.Model):
 
 
                     mercadolibre_contact_partner_id = ("mercadolibre_contact_partner" in config._fields and config.mercadolibre_contact_partner)
-                    if (mercadolibre_contact_partner_id):
+                    if (mercadolibre_contact_partner_id and not mercadolibre_contact_partner_id.meli_update_forbidden):
+                        # 26.665: escribir sólo si cambia (el write redundante choca con pedidos concurrentes: could not serialize access)
                         mercadolibre_contact_partner_id.meli_update_forbidden = True
 
                     mercadolibre_invoice_partner_id = ("mercadolibre_invoice_partner" in config._fields and config.mercadolibre_invoice_partner)
-                    if (mercadolibre_invoice_partner_id):
+                    if (mercadolibre_invoice_partner_id and not mercadolibre_invoice_partner_id.meli_update_forbidden):
+                        # 26.665: escribir sólo si cambia (el write redundante choca con pedidos concurrentes: could not serialize access)
                         mercadolibre_invoice_partner_id.meli_update_forbidden = True
 
                     mercadolibre_shipping_partner_id = ("mercadolibre_shipping_partner" in config._fields and config.mercadolibre_shipping_partner)
-                    if (mercadolibre_shipping_partner_id):
+                    if (mercadolibre_shipping_partner_id and not mercadolibre_shipping_partner_id.meli_update_forbidden):
+                        # 26.665: escribir sólo si cambia (el write redundante choca con pedidos concurrentes: could not serialize access)
                         mercadolibre_shipping_partner_id.meli_update_forbidden = True
 
                     partner_id =  mercadolibre_contact_partner_id or partner_id
