@@ -17,6 +17,12 @@ from odoo.tests.common import TransactionCase
 from odoo.addons.meli_oerp.models import meli_cancel_stock as MCS
 
 
+def _set_icp(env, key, value):
+    """ir.config_parameter: Odoo 20 tiene set_str; 16-19, set_param."""
+    icp = env["ir.config_parameter"].sudo()
+    (icp.set_str if hasattr(icp, "set_str") else icp.set_param)(key, "True" if value else "False")
+
+
 class _Registry(object):
     def __init__(self, cr):
         self.cr = cr
@@ -45,8 +51,7 @@ class TestCancelStockGate(TransactionCase):
     def setUp(self):
         super().setUp()
         setattr(self.env.cr, MCS._PENDING_ATTR, None)
-        self.icp = self.env["ir.config_parameter"].sudo()
-        self.icp.set_param("database.is_neutralized", False)
+        _set_icp(self.env, "database.is_neutralized", False)
         self.company.mercadolibre_cancel_stock_mode = "republish"
         self.company.mercadolibre_cron_post_update_stock = True
 
@@ -97,8 +102,8 @@ class TestCancelStockGate(TransactionCase):
 
     # --- base neutralizada ⇒ 0, aun con el opt-in 26.663 del token ----------------------------
     def test_neutralizada_cero_aun_con_opt_in_de_token(self):
-        self.icp.set_param("database.is_neutralized", True)
-        self.icp.set_param("meli_oerp.allow_refresh_neutralized", True)
+        _set_icp(self.env, "database.is_neutralized", True)
+        _set_icp(self.env, "meli_oerp.allow_refresh_neutralized", True)
         with patch.object(MCS, "_logger") as log:
             post = self._cancel(self._so())
         self.assertEqual(post.call_count, 0, "una base neutralizada publicó stock en ML")
@@ -106,7 +111,7 @@ class TestCancelStockGate(TransactionCase):
                             for c in log.info.call_args_list), log.mock_calls)
 
     def test_neutralizada_segunda_guarda_post_now(self):
-        self.icp.set_param("database.is_neutralized", True)
+        _set_icp(self.env, "database.is_neutralized", True)
         with patch.object(type(self.env["product.product"]), "product_post_stock", autospec=True) as pps:
             done = MCS.meli_stock_post_now(_Registry(self.env.cr), self.env.uid, {}, [self.product.id])
         self.assertEqual(done, [])
