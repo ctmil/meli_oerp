@@ -1,5 +1,23 @@
 # meli_oerp - Changelog
 
+## 19.0.26.666 — 19-dic-2026 · Venta cancelada: el stock se publica sólo en las cuentas con «Publicar Stock» prendido (pedido de un cliente)
+- **Hueco que dejaba 26.664:** la guarda mira la cuenta **de la venta**, pero publicar el stock de un producto
+  (`product.product_post_stock()` sin config, en meli_oerp_multiple) recorre **todas** sus vinculaciones, una por cuenta.
+  Con varias cuentas y la publicación de stock apagada en algunas (el stock lo maneja otro sistema), una cancelación en
+  una cuenta prendida escribía stock también en las publicaciones de las cuentas apagadas.
+- **Fix:** `meli_stock_post_now` publica cada producto por `_meli_cancel_post_product`: si el producto tiene
+  `mercadolibre_bindings`, se filtran por `_meli_binding_post_stock_on` (`connection_account.configuration` ›
+  compañía de la cuenta, campo `mercadolibre_cron_post_update_stock`; sin cuenta o sin campo ⇒ se publica, como antes).
+  - todas prendidas (o meli_oerp sin multiple) ⇒ `product.product_post_stock()`, **mismo camino de siempre**;
+  - ninguna ⇒ no publica (el producto no cuenta como publicado);
+  - mixto ⇒ `product_post_stock()` sólo sobre las vinculaciones prendidas.
+  - Log info `meli_cancel_stock: se omite republicar stock en ML de <producto> en N vinculación(es) de cuenta(s) con
+    «Publicar Stock» apagado (<cuentas>); se publica en M`.
+- Tests `meli_26666_cancel_stock_por_cuenta` (6): todas prendidas ⇒ camino de siempre; todas apagadas ⇒ 0; mixto ⇒ sólo
+  la prendida; sin cuenta/campo ⇒ sin cambio; por `meli_stock_post_now`: flag False ⇒ 0 llamadas a `product_post_stock`,
+  True ⇒ 1.
+- Port 1:1 en 16.0–20.0 (archivo idéntico en las 5 series). Sin migración ni cambio de datos.
+
 ## 19.0.26.665 — 19-dic-2026 · Contactos genéricos de la config: sin write redundante de meli_update_forbidden (bug de flota)
 - **Bug** (reportado por el dev de un cliente): al importar cada pedido, `shipment.py` y `orders.py` asignaban
   `meli_update_forbidden = True` a los contactos genéricos de la config (`mercadolibre_contact_partner`,
