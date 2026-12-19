@@ -28,6 +28,11 @@ Reglas que este archivo respeta:
     stock. Antes cada venta cancelada importada escribía stock en ML aunque el cliente tuviera
     la publicación de stock apagada, y un staging conectado a la cuenta real pisaba el stock real.
     Con «hold» la retención local se marca igual (es dato de Odoo, sin red).
+  - 26.666 (pedido de un cliente con varias cuentas): la guarda de 26.664 mira la cuenta DE LA
+    VENTA, pero publicar el stock de un producto recorre TODAS sus vinculaciones (con
+    meli_oerp_multiple, una por cuenta). Ahora cada vinculación se publica sólo si SU cuenta tiene
+    «Publicar Stock» prendido: una cancelación en una cuenta ya no escribe stock en las publicaciones
+    de las cuentas donde el stock lo maneja otro sistema. Todas prendidas ⇒ mismo camino de siempre.
 """
 import logging
 from datetime import timedelta
@@ -69,6 +74,44 @@ def _meli_neutralized(env):
 MELI_CANCEL_STOCK_PUBLISH_FIELD = 'mercadolibre_cron_post_update_stock'
 
 
+def _meli_binding_post_stock_on(binding):
+    """26.666: ¿la cuenta de esta vinculación tiene «Publicar Stock» prendido? Manda la config de
+    la cuenta; si no tiene el campo, la compañía de la cuenta. Sin cuenta o sin campo ⇒ True
+    (comportamiento de siempre: esta guarda sólo APAGA lo que el cliente apagó)."""
+    account = 'connection_account' in binding._fields and binding.connection_account
+    if not account:
+        return True
+    field = MELI_CANCEL_STOCK_PUBLISH_FIELD
+    for src in (account.configuration if 'configuration' in account._fields else False,
+                account.company_id if 'company_id' in account._fields else False):
+        if src and field in src._fields:
+            return bool(src[field])
+    return True
+
+
+def _meli_cancel_post_product(product):
+    """26.666: publica el stock de product SÓLO en las vinculaciones cuya cuenta lo permite.
+    Devuelve True si publicó algo. Sin vinculaciones por cuenta (meli_oerp solo) o con todas las
+    cuentas prendidas ⇒ product.product_post_stock(), como siempre."""
+    bindings = 'mercadolibre_bindings' in product._fields and product.mercadolibre_bindings
+    if not bindings:
+        product.product_post_stock()
+        return True
+    on = bindings.filtered(_meli_binding_post_stock_on)
+    off = bindings - on
+    if not off:
+        product.product_post_stock()
+        return True
+    _logger.info("meli_cancel_stock: se omite republicar stock en ML de %s en %s vinculación(es) de "
+                 "cuenta(s) con «Publicar Stock» apagado (%s); se publica en %s",
+                 product.display_name, len(off),
+                 ", ".join(sorted(set(off.mapped('connection_account.name')))), len(on))
+    if not on:
+        return False
+    on.product_post_stock()
+    return True
+
+
 def meli_stock_post_now(registry, uid, context, product_ids, limit=MELI_CANCEL_STOCK_POST_MAX):
     """Publica el stock de product_ids con un cursor PROPIO (ya fuera de la transacción de la orden).
     Cada producto en su savepoint: uno que falla no voltea a los demás. Devuelve los ids publicados."""
@@ -89,7 +132,9 @@ def meli_stock_post_now(registry, uid, context, product_ids, limit=MELI_CANCEL_S
                 break
             try:
                 with cr.savepoint():
-                    product.product_post_stock()
+                    posted = _meli_cancel_post_product(product)
+                if not posted:
+                    continue
                 done.append(product.id)
                 _logger.info("meli_cancel_stock: stock publicado tras cancelación ML: %s (retenido=%s)",
                              product.display_name, product.meli_stock_hold)

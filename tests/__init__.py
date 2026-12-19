@@ -77,3 +77,4 @@ from . import test_26641_gc_query_lineal
 from . import test_26653_gtin_fallback
 from . import test_26654_gtin_sin_motivo
 from . import test_26664_cancel_stock_gate
+from . import test_26666_cancel_stock_por_cuenta
