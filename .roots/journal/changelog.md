@@ -1,5 +1,27 @@
 # meli_oerp - Changelog
 
+## 17.0.26.672 — 22-dic-2026 · Cancelación de ML: el cartel lee el estado real de la devolución, sigue con la venta cancelada y frena lo que no salió
+- **Bug:** el cartel «Cancelada en MercadoLibre — pendiente en Odoo» decidía «devolución ya creada» mirando
+  `origin_returned_move_id` **sobre la salida** (siempre vacío: el vínculo vive en la entrada) ⇒ pedía «Crear devolución»
+  aunque existiera. Ahora `_meli_cancel_return_report` lee `returned_move_ids` de cada salida hecha y da el paso concreto:
+  falta (crear por el saldo) · existe sin validar (completarla: validar sólo lo recibido) · parcial (saldo) · hecha (✓) ·
+  anulada (verificar; no se regenera). Con link al documento. Facturas: falta NC por el importe que resta (`_meli_cancel_invoice_report`).
+- **Seguimiento con la venta ya cancelada:** campo nuevo `sale.order.meli_cancel_followup` («ML: cancelación con pendientes»,
+  stored, index): ML cancelada y queda una salida hecha sin devolución resuelta o una factura publicada sin NC por el total
+  (no cuenta «venta cubierta por ML»). El cartel sigue visible mientras haya pendientes aunque la venta esté cancelada en Odoo.
+  Filtro «ML: cancelaciones con pendientes (incluye canceladas)» en Órdenes y Cotizaciones (las canceladas se ven en
+  Cotizaciones: la acción de Órdenes las excluye) + columna opcional (oculta).
+- **Frenar lo que no salió:** ML cancela y la factura publicada impide cancelar la venta (modo legacy) ⇒
+  `_meli_cancel_stop_open_pickings` cancela los albaranes NO hechos (salida y pick/pack previos) y libera sus reservas; no
+  toca lo hecho ni las devoluciones. Aviso único en la venta.
+- **La devolución sin validar sobrevive a la cancelación automática:** la cascada del core (`sale_stock._action_cancel`)
+  cancelaba también las devoluciones pendientes de la venta ⇒ con «Crear sin validar» la devolución moría en el mismo
+  segundo y el reingreso real no quedaba para registrar. `_meli_action_cancel` pasa `meli_keep_pending_returns` y
+  `stock.picking.action_cancel` las excluye (models/stock_picking_keep_returns.py). Cancelar a mano desde Odoo no cambia.
+  Ayuda de «Devolucion de mercaderia al cancelar pedido» actualizada (y su gemelo en meli_oerp_multiple).
+- Sin migración: el `-u` calcula `meli_cancel_followup` sobre todas las ventas (cortocircuito para las no canceladas en ML).
+- Tests `meli_26672` (7 en meli_oerp + 6 en meli_oerp_stock).
+
 ## 17.0.26.671 — 21-dic-2026 · Opción «Usar el contacto fiscal como cliente del pedido» + referencia de entrega sin «0,0» (pedido de un cliente)
 - **Mejora:** con «Importar clientes» la venta quedaba a nombre del **perfil de Mercado Libre** y sólo la factura iba al
   contacto fiscal (DNI/CUIT, Modo 3). Opción nueva `mercadolibre_order_partner_fiscal` (compañía; en multi-cuenta, la
