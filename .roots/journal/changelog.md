@@ -1,5 +1,15 @@
 # meli_oerp - Changelog
 
+## 20.0.26.670 — 21-dic-2026 · /meli_login ya no dice «CONECTADO» si Mercado Libre no entregó el token
+- **Bug:** el callback `/meli_login` mostraba «CONECTADO A MERCADOLIBRE» aunque `/oauth/token` respondiera error (p.ej.
+  app del DevCenter con PKCE activado: 400 «code_verifier is a required parameter») y además escribía en la compañía
+  el token de la instancia (el anterior, o vacío). La cuenta quedaba desconectada sin ningún aviso.
+- **Fix:** si la respuesta no trae `access_token`, no se toca la compañía y la página muestra el mensaje de ML
+  (escapado; sólo message/error/status/cause, nunca code ni tokens) con un enlace para reintentar. Helpers
+  `meli_login_access_token` / `meli_login_error_text` / `meli_login_error_html` en `models/meli_util.py`.
+- Test `meli_26670` (5): helpers + callback HttpCase con cliente ML simulado (sin token ⇒ error y tokens intactos;
+  con token ⇒ conecta como siempre). Sin migración. PKCE en sí: opción para el release de enero-2027.
+
 ## 20.0.26.666 — 19-dic-2026 · Venta cancelada: el stock se publica sólo en las cuentas con «Publicar Stock» prendido (pedido de un cliente)
 - **Hueco que dejaba 26.664:** la guarda mira la cuenta **de la venta**, pero publicar el stock de un producto
   (`product.product_post_stock()` sin config, en meli_oerp_multiple) recorre **todas** sus vinculaciones, una por cuenta.
