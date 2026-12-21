@@ -41,3 +41,4 @@ from . import change
 from . import meli_gtin
 from . import meli_sim
 from . import orders_seller_cost_only
+from . import stock_picking_keep_returns
