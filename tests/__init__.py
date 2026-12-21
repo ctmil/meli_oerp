@@ -80,3 +80,4 @@ from . import test_26664_cancel_stock_gate
 from . import test_26666_cancel_stock_por_cuenta
 from . import test_26670_login_sin_token
 from . import test_26671_cliente_fiscal
+from . import test_26672_cancel_seguimiento
