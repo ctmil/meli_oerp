@@ -78,3 +78,4 @@ from . import test_26654_gtin_sin_motivo
 from . import test_26664_cancel_stock_gate
 from . import test_26666_cancel_stock_por_cuenta
 from . import test_26670_login_sin_token
+from . import test_26671_cliente_fiscal

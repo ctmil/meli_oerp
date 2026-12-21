@@ -54,6 +54,7 @@ from . import product_post
 from . import posting
 from . import res_partner
 from . import meli_prorate
+from . import address_lock as _meli_addr
 
 # pdf2image es opcional - solo se usa para generar preview JPG de etiquetas PDF
 PDF2IMAGE_AVAILABLE = False
@@ -942,7 +943,8 @@ class mercadolibre_shipment(models.Model):
                     else:
                         _ship_addr = {
                             'street': shipment.receiver_address_line,
-                            'street2': shipment.receiver_address_comment,
+                            # [26.671] sin el relleno «0,0» / «Referencia: 0,0» que agrega ML
+                            'street2': _meli_addr.clean_address_comment(shipment.receiver_address_comment),
                             'city': shipment.receiver_city,
                         }
                         if shipment.receiver_address_phone and not ("XXXX" in shipment.receiver_address_phone):
@@ -2092,6 +2094,12 @@ class mercadolibre_shipment(models.Model):
                             if inmediate_or_not:
                                 meli_order_fields["payment_term_id"] = inmediate_or_not.id
 
+
+                        # [26.671, un cliente] opción «Usar el contacto fiscal como cliente del pedido» (apagada por defecto)
+                        partner_id, partner_shipping_id = self.env['mercadolibre.orders']._meli_order_customer(
+                            config, partner_id, partner_invoice_id or None, partner_shipping_id, sorder=sorder_pack[:1],
+                            contact_default=mercadolibre_contact_partner_id or None,
+                            invoice_default=mercadolibre_invoice_partner_id or None)
 
                         if partner_id:
                             partner_already_set = (sorder and sorder.partner_id and sorder.partner_id.id == partner_id.id)
