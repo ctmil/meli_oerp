@@ -127,6 +127,17 @@
 
 ---
 
+## 22 dic 2026 — 26.672: cancelación ML — devolución real en el cartel, seguimiento con la venta cancelada, salidas no hechas frenadas, devolución sin validar que sobrevive `[17.0]`
+**Síntoma:** (1) el cartel pedía «Crear devolución» aunque existiera (miraba `origin_returned_move_id` sobre la salida); (2) al
+cancelarse la venta el cartel desaparecía con mercadería o factura sin resolver; (3) con factura publicada la venta no se cancela
+y sus salidas no hechas seguían reservadas y despachables; (4) con «Crear sin validar» la cascada del core cancelaba la devolución.
+**Fix:** `_meli_cancel_return_report` / `_meli_cancel_invoice_report` / `meli_cancel_followup` + filtro; `_meli_cancel_stop_open_pickings`
+en la rama «factura publicada sin resolver»; `meli_keep_pending_returns` en `_meli_action_cancel` + `stock_picking_keep_returns.py`.
+**Prueba:** tests/test_26672_cancel_seguimiento.py (7) verdes en 16–20; control (origin + tests) 7/7 rojos. Instrumento de saldos
+FULL antes/después: workspace `.roots/scripts/meli-p6/` (6/6).
+
+---
+
 ## 13 nov 2026 — 26.400: modo SIMULACIÓN de ventas de ML (demo/test/soporte) `[16.0–20.0]`
 **Pedido:** FCA vía MINT (e-learning video 06 «Importar una venta»): simular ventas con JSON de ventas reales, manejado por OCAPI. Plan: `.roots/tasks/PLAN-2026-11-13-meli-modo-simulacion-ordenes.md` (workspace).
 **Diseño:** `models/meli_sim_client.py` — `MeliSimClient` (interfaz de MeliApiNoSDK: GET desde el bundle, POST/PUT/DELETE/upload ⇒ no salen, 403 «meli_simulation» + `blocked`; ruta faltante ⇒ `{}` + `missing`; `fallback_real_reads` sólo GET). Activo en un **thread-local** ⇒ `meli.util.get_new_instance` (base y multiple) devuelve el simulado (el import crea clientes nuevos en ~200 lugares). Guarda perezosa en `requests.adapters.HTTPAdapter.send` y `urllib3 HTTPConnectionPool.urlopen`, sólo en el hilo que simula y sólo hosts ML/MP: MercadoPago (`requests.get` directo) sale del bundle. `models/meli_sim.py`: interruptor `res.company.meli_simulation_enabled` (default False, group_system), `mercadolibre.orders.meli_simulated/meli_sim_bundle/meli_sim_log`, `sale.order.meli_simulated`, entrada `meli_simulate_order(bundle, config)`, re-sync de simuladas desde su bundle (`orders_update_order`, `update_order_status`, dominio de `orders_resync_status`), asistente `mercadolibre.orders.simulate`. Rehúsa: interruptor apagado, no-admin, `order_id` de una orden REAL.
