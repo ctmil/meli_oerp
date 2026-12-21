@@ -711,6 +711,21 @@ class res_company(models.Model):
              "Evita triplicar contactos para la misma persona.",
     )
 
+    # [26.671, un cliente] Cliente del pedido = contacto fiscal. MISMO default en company y configuration.
+    mercadolibre_order_partner_fiscal = fields.Boolean(
+        string="Usar el contacto fiscal como cliente del pedido",
+        default=False,
+        help="Requiere «Importar clientes». Cuando el comprador cargó en Mercado Libre sus datos de facturación "
+             "(DNI o CUIT), la venta queda a nombre de ese contacto fiscal en vez del perfil de Mercado Libre. "
+             "La dirección de entrega (destinatario) y el depósito no cambian, y la factura sale como hasta ahora "
+             "al contacto fiscal (A o B según su condición frente al IVA). El perfil de Mercado Libre sigue "
+             "vinculado al contacto fiscal.\n\n"
+             "Ventas ya existentes: pasan al contacto fiscal en la próxima actualización sólo si siguen en "
+             "presupuesto y sin facturas. Una venta que ya está a nombre del contacto fiscal no vuelve al perfil, "
+             "aunque después se apague la opción. No se aplica si hay «Contacto predeterminado» o «Contacto de "
+             "facturación predeterminado» configurados, ni si la factura del pedido se cambió a mano.",
+    )
+
     mercadolibre_mx_invoice_partner_by_rfc = fields.Boolean(
         string="México: facturar al comprador con RFC propio (no al contacto de facturación predeterminado)",
         default=True,

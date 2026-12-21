@@ -52,6 +52,24 @@ class ResPartner(models.Model):
             return False
         return _meli_addr.address_manually_edited(self.meli_address_sync_hash, self._meli_address_values())
 
+    def _meli_repeated_parent_name(self):
+        """[26.671, un cliente] La entrega de ML se llama igual que el perfil del comprador (su padre)."""
+        self.ensure_one()
+        parent = self.sudo().parent_id
+        return bool(self.type == 'delivery' and parent and not self.is_company and self.name
+                    and parent.meli_buyer_id
+                    and _meli_addr._norm_name(parent.name) == _meli_addr._norm_name(self.name))
+
+    @api.model
+    def _get_contact_name(self, partner, name):
+        # [26.671, un cliente] «Juan Pérez, Juan Pérez» -> «Juan Pérez» en la entrega de una venta de ML
+        # (Odoo 16: el prefijo «<padre>, » lo arma este método; en 17+ es _get_complete_name)
+        res = super()._get_contact_name(partner, name)
+        if partner._meli_repeated_parent_name():
+            res = _meli_addr.strip_repeated_parent_name(
+                res, partner.commercial_company_name or partner.sudo().parent_id.name, partner.name)
+        return res
+
     def _meli_address_mark_synced(self):
         for rec in self.filtered(lambda r: r.type == 'delivery'):
             fp = _meli_addr.address_fingerprint(rec._meli_address_values())

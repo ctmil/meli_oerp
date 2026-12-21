@@ -4686,6 +4686,43 @@ class mercadolibre_orders(models.Model):
             return False
         return bool(sorder.invoice_ids.filtered(lambda m: m.state != 'cancel'))
 
+    def _meli_order_customer(self, config, partner_id, partner_invoice_id, partner_shipping_id,
+                             sorder=None, contact_default=None, invoice_default=None):
+        """[26.671, un cliente] (cliente, entrega) de la venta con «Usar el contacto fiscal como cliente del pedido».
+
+        Opción apagada: devuelve lo mismo que recibe (salvo una venta que YA está a nombre del contacto
+        fiscal: se queda así). Decisión pura en address_lock.order_customer_id.
+        """
+        option = bool(config and 'mercadolibre_order_partner_fiscal' in config._fields
+                      and config.mercadolibre_order_partner_fiscal)
+        so = (sorder and sorder.id and sorder) or None
+        current = so and so.partner_id
+        if not partner_id or not partner_invoice_id:
+            return partner_id, partner_shipping_id
+        if not option and not (current and current == partner_invoice_id):
+            return partner_id, partner_shipping_id
+        fixed_default = bool((contact_default and partner_id == contact_default)
+                             or (invoice_default and partner_invoice_id == invoice_default))
+        invoice_locked = bool(so and so.partner_invoice_id and so.partner_invoice_id != partner_invoice_id
+                              and so._meli_address_locked('partner_invoice_id'))
+        can_change = bool(not so or (so.state in ('draft', 'sent') and not so.invoice_ids))
+        cid = _meli_addr.order_customer_id(option, partner_id.id, partner_invoice_id.id,
+                                           current.id if current else False, can_change,
+                                           fixed_default, invoice_locked)
+        if cid == partner_id.id:
+            return partner_id, partner_shipping_id
+        customer = self.env['res.partner'].browse(cid)
+        if not partner_shipping_id and not so:
+            # Sin entrega resuelta por ML: la que Odoo ponía con el perfil como cliente (si no, Odoo
+            # tomaría la dirección del contacto fiscal, que es la de facturación).
+            _deliv = partner_id.address_get(['delivery']).get('delivery')
+            partner_shipping_id = self.env['res.partner'].browse(_deliv) if _deliv else partner_id
+        if not current or current != customer:
+            _logger.info("MELI 26.671 cliente fiscal: venta %s -> cliente %s (id:%s) en lugar de %s (id:%s)",
+                         (so and so.name) or 'nueva', customer.display_name, customer.id,
+                         partner_id.display_name, partner_id.id)
+        return customer, partner_shipping_id
+
     def _meli_mx_invoice_partner(self, default_invoice_partner, buyer_invoice_partner, config=None,
                                  company=None, site_id=None, sorder=None, billing_info=None):
         """26.444: contacto de facturacion efectivo de la venta.
@@ -7450,6 +7487,12 @@ class mercadolibre_orders(models.Model):
             _mx_inv_eff = sorder.partner_invoice_id
         meli_order_fields.update(self._meli_mx_public_usage_vals(
             _mx_inv_eff, config=config, company=company, sorder=sorder, site_id=order_json.get('site_id')))
+
+        # [26.671, un cliente] opción «Usar el contacto fiscal como cliente del pedido» (apagada por defecto)
+        partner_id, partner_shipping_id = self._meli_order_customer(
+            config, partner_id, partner_invoice_id, partner_shipping_id, sorder=sorder,
+            contact_default=mercadolibre_contact_partner_id or None,
+            invoice_default=mercadolibre_invoice_partner_id or None)
 
         if partner_id:
             partner_already_set = (sorder and sorder.partner_id and sorder.partner_id.id == partner_id.id)
