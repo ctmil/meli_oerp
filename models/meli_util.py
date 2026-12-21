@@ -40,6 +40,46 @@ def _meli_mask(value):
     return s[:4] + '…' + s[-4:]
 
 
+def meli_login_access_token(resp):
+    """[26.670] access_token de la respuesta de /oauth/token ('' si ML no lo devolvió).
+    Se mira la RESPUESTA, no la instancia: authorize() deja en la instancia el token anterior si falla."""
+    if isinstance(resp, dict):
+        return resp.get('access_token') or ''
+    return getattr(resp, 'access_token', '') or ''
+
+
+def meli_login_error_text(resp):
+    """[26.670] Mensaje legible de un login fallido, armado SÓLO con los campos de error de ML
+    (message / error / status / cause): nunca tokens, code ni secretos."""
+    if not isinstance(resp, dict):
+        return "Mercado Libre no devolvió un token de acceso."
+    parts = []
+    for key in ('message', 'error', 'status'):
+        val = resp.get(key)
+        if val not in (None, '', False) and str(val) not in parts:
+            parts.append(str(val))
+    cause = resp.get('cause')
+    if cause and isinstance(cause, (str, int)) and str(cause) not in parts:
+        parts.append(str(cause))
+    return ' · '.join(parts) or "Mercado Libre no devolvió un token de acceso."
+
+
+def meli_login_error_html(resp, retry_url=None):
+    """[26.670] Página del callback /meli_login cuando ML NO entregó access_token.
+    Antes decía «CONECTADO A MERCADOLIBRE» igual (y la cuenta quedaba desconectada sin aviso)."""
+    from markupsafe import escape
+    html = ("<h3>NO SE PUDO CONECTAR CON MERCADO LIBRE</h3>"
+            "<p>Mercado Libre respondió: <b>%s</b></p>"
+            "<p>Revisá en el DevCenter de Mercado Libre la configuración de la aplicación "
+            "(App ID, Secret Key, Redirect URI y, si está activado, PKCE) y volvé a iniciar sesión.</p>"
+            ) % escape(meli_login_error_text(resp))
+    if retry_url:
+        html += "<p><a href='%s'>Reintentar inicio de sesión</a></p>" % escape(retry_url)
+    html += ("<p>MercadoLibre Publisher for Odoo - Copyright Moldeo Interactive<br/>"
+             "<a href=\"javascript:window.history.go(-2);\">Volver a Odoo</a></p>")
+    return html
+
+
 def _meli_redact(data, omit=False):
     """Copia de un dict (respuesta OAuth, login_data) con los secretos enmascarados (omit=True: quitados)."""
     if isinstance(data, dict):
