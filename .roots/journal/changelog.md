@@ -1,5 +1,23 @@
 # meli_oerp - Changelog
 
+## 20.0.26.671 — 21-dic-2026 · Opción «Usar el contacto fiscal como cliente del pedido» + referencia de entrega sin «0,0» (pedido de un cliente)
+- **Mejora:** con «Importar clientes» la venta quedaba a nombre del **perfil de Mercado Libre** y sólo la factura iba al
+  contacto fiscal (DNI/CUIT, Modo 3). Opción nueva `mercadolibre_order_partner_fiscal` (compañía; en multi-cuenta, la
+  configuración de la cuenta), **apagada por defecto**: el cliente de la venta pasa a ser el contacto fiscal. La entrega
+  (destinatario, hijo del perfil) y el depósito no cambian; la factura sigue yendo al contacto fiscal (A/B según su
+  condición de IVA); el perfil queda vinculado (`meli_buyer_partner_id`) y el nickname en la venta.
+- **Reglas** (pura `address_lock.order_customer_id`): pegajosa — una venta ya a nombre del fiscal no vuelve al perfil
+  (re-importación, opción apagada después); una venta existente pasa al fiscal sólo en presupuesto y sin facturas; no
+  actúa con «Contacto predeterminado» / «Contacto de facturación predeterminado» ni con la factura cambiada a mano (K03).
+  Sin entrega de ML: la del perfil (nunca la dirección fiscal). Hook en `orders.py` y en el camino de packs (`shipment.py`).
+- **Referencia de entrega:** ML completa `receiver_address.comment` con «0,0 Referencia: 0,0 Entre: …»; `street2` se
+  escribe sin los tramos de sólo ceros (`address_lock.clean_address_comment`; si no hay relleno, el texto queda intacto).
+- **Nombre repetido:** la entrega que se llama igual que el perfil de ML se muestra «Juan Pérez», no «Juan Pérez, Juan Pérez».
+- **Migración** `20.0.26.671/post-migrate.py`: recalcula el nombre completo de esas entregas y limpia el «0,0» de las
+  referencias ya guardadas (no toca direcciones editadas a mano; re-registra la huella K03).
+- Tests `meli_26671` (21): reglas puras, importación con/sin opción (Consumidor Final y Responsable Inscripto; y sin localización),
+  re-importación, venta confirmada, predeterminado, nombre de entrega, migración.
+
 ## 20.0.26.670 — 21-dic-2026 · /meli_login ya no dice «CONECTADO» si Mercado Libre no entregó el token
 - **Bug:** el callback `/meli_login` mostraba «CONECTADO A MERCADOLIBRE» aunque `/oauth/token` respondiera error (p.ej.
   app del DevCenter con PKCE activado: 400 «code_verifier is a required parameter») y además escribía en la compañía
