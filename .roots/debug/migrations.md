@@ -4,6 +4,15 @@
 
 ---
 
+### 19.0.26.672 — sin script de migración (22-dic-2026, seguimiento de cancelaciones ML)
+- Campo nuevo `sale.order.meli_cancel_followup` (Boolean, stored, index, compute): el `-u` crea la columna y la CALCULA sobre
+  todas las ventas (cortocircuito: no canceladas en ML ⇒ False sin leer albaranes). En bases grandes medir el tiempo del `-u`.
+  Rollback por código: columna huérfana, inocua.
+- `models/stock_picking_keep_returns.py` (override de `stock.picking.action_cancel` sólo con el contexto
+  `meli_keep_pending_returns`): sin datos. Las devoluciones ya canceladas por la cascada antes de 26.672 NO se reabren.
+
+---
+
 ### 19.0.26.671 — post-migrate (21-dic-2026, pedido de un cliente: cliente fiscal / referencia «0,0»)
 - Campo nuevo `res.company.mercadolibre_order_partner_fiscal` (Boolean, default False): el `-u` lo crea apagado ⇒ nada cambia
   hasta que alguien lo prende. Rollback por código: campo huérfano, inocuo.
