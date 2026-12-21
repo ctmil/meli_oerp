@@ -52,6 +52,11 @@
                   <!-- 26.171 (E2): canceladas en ML antes de 'Cancelaciones automáticas desde'. -->
                   <filter string="MercadoLibre Cancelaciones retenidas (anteriores al corte)" name="meli_cancel_held_filter"
                           domain="[('meli_cancel_held', '=', True), ('state', '!=', 'cancel')]"/>
+                  <!-- 26.672: cancelada en ML con algo por resolver (salida hecha sin devolución resuelta o factura
+                       sin nota de crédito por el total). INCLUYE las ventas ya canceladas en Odoo (en Órdenes la acción
+                       las excluye por dominio: se ven en Cotizaciones). -->
+                  <filter string="ML: cancelaciones con pendientes (incluye canceladas)" name="meli_cancel_followup_filter"
+                          domain="[('meli_cancel_followup', '=', True)]"/>
                 </xpath>
             </field>
         </record>
@@ -135,6 +140,11 @@
                   <!-- 26.171 (E2): canceladas en ML antes de 'Cancelaciones automáticas desde'. -->
                   <filter string="MercadoLibre Cancelaciones retenidas (anteriores al corte)" name="meli_cancel_held_filter"
                           domain="[('meli_cancel_held', '=', True), ('state', '!=', 'cancel')]"/>
+                  <!-- 26.672: cancelada en ML con algo por resolver (salida hecha sin devolución resuelta o factura
+                       sin nota de crédito por el total). INCLUYE las ventas ya canceladas en Odoo (en Órdenes la acción
+                       las excluye por dominio: se ven en Cotizaciones). -->
+                  <filter string="ML: cancelaciones con pendientes (incluye canceladas)" name="meli_cancel_followup_filter"
+                          domain="[('meli_cancel_followup', '=', True)]"/>
                 </xpath>
             </field>
         </record>
@@ -688,6 +698,7 @@
             <field name="arch" type="xml">
                 <field name="commitment_date" position="after">
                     <field name="meli_handling_limit" optional="hide"/>
+                    <field name="meli_cancel_followup" optional="hide"/>
                 </field>
             </field>
         </record>
