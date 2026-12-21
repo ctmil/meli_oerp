@@ -23,7 +23,7 @@ _logger = logging.getLogger(__name__)
 
 
 from ..models.versions import *
-from ..models.meli_util import _meli_mask
+from ..models.meli_util import _meli_mask, meli_login_access_token, meli_login_error_html, _meli_redact
 
 def _get_headers(filename, filetype, content):
     return [
@@ -102,6 +102,11 @@ class MercadoLibreLogin(http.Controller):
         if codes['code']!='none':
             _logger.info( "Meli: Authorize: REDIRECT_URI: %s" % ( company.mercadolibre_redirect_uri ) )
             resp = meli.authorize( codes['code'], company.mercadolibre_redirect_uri)
+            # [26.670] Sin access_token en la respuesta NO es un login: no se pisan los tokens que hubiera
+            # y se muestra el error de ML (antes: «CONECTADO A MERCADOLIBRE» igual).
+            if not meli_login_access_token(resp):
+                _logger.warning("meli_login: Mercado Libre no devolvió access_token: %s", _meli_redact(resp, omit=True) if isinstance(resp, dict) else type(resp).__name__)
+                return meli_login_error_html(resp, retry_url=meli.auth_url(redirect_URI=company.mercadolibre_redirect_uri))
             # [26.385] tokens + Vendedor Id (si está vacío) desde la respuesta de ML
             company._meli_store_login( resp, codes['code'], meli )
             # [un caso] La página de login nunca muestra el código ni los tokens.
