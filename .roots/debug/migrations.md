@@ -4,6 +4,15 @@
 
 ---
 
+### 20.0.26.671 — post-migrate (21-dic-2026, pedido de un cliente: cliente fiscal / referencia «0,0»)
+- Campo nuevo `res.company.mercadolibre_order_partner_fiscal` (Boolean, default False): el `-u` lo crea apagado ⇒ nada cambia
+  hasta que alguien lo prende. Rollback por código: campo huérfano, inocuo.
+- `migrations/20.0.26.671/post-migrate.py` (sólo contactos `type=delivery` hijos de un perfil ML con `meli_buyer_id`):
+  (1) recalcula el nombre completo guardado de las entregas que se llaman igual que el perfil («X, X» ⇒ «X»); el `name` no se toca;
+  (2) limpia el relleno «0,0 / Referencia: 0,0» de `street2` con `address_lock.clean_address_comment`, **salvo** direcciones
+  editadas a mano (huella K03 distinta) y re-registra la huella si la tenía. Idempotente, sin llamadas a ML, loguea cantidades.
+  Probado en `meli_26671` `TestEntregaNombreYReferencia.test_4_migracion`.
+
 ## 20.0.26.308 → 20.0.26.309 (25-oct-2026, forward-port de 19.0 26.309, plan armonización P14) [MINT, rama `claude/fp-26309-20.0`]
 - Forward de 19.0 51d2da3f (158 `meli_update_forbidden`): versions.py `meli_is_update_forbidden_error`/`meli_log_update_forbidden`, notification/orders/shipment + test `test_26309_venta_bloqueada`. `shipment.py`: sólo los 2 hunks, CRLF preservado (en 19.0 el commit lo pasó a LF).
 - Sin scripts de migración.
