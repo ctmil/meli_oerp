@@ -778,9 +778,9 @@ class res_company(models.Model):
        default="done",
        help="Que hacer con la mercaderia ya entregada cuando MercadoLibre cancela un pedido:\n"
             "- No crear devolucion: no se toca el stock, se gestiona a mano.\n"
-            "- Crear sin validar: genera el albaran de devolucion reservado. OJO: al cancelar "
-            "la orden, Odoo cancela los albaranes que no esten en Hecho, asi que esa devolucion "
-            "queda cancelada y el stock NO vuelve.\n"
+            "- Crear sin validar: genera el albaran de devolucion SIN validar: el stock NO vuelve "
+            "hasta que alguien la valide con lo efectivamente recibido (o la cancele si no vuelve). "
+            "La devolucion sobrevive a la cancelacion automatica de la orden.\n"
             "- Crear y validar (por defecto): genera el albaran de devolucion y lo valida ANTES "
             "de cancelar la orden, de modo que el stock vuelve al deposito y la devolucion "
             "sobrevive a la cancelacion.\n\n"

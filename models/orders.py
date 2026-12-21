@@ -2037,7 +2037,10 @@ class sale_order(models.Model):
         if self.state == 'cancel':
             return True
 
-        res = self.with_context(disable_cancel_warning=True).action_cancel()
+        # 26.672: `meli_keep_pending_returns` => la cascada del core no cancela las devoluciones
+        # pendientes de la venta (ver stock_picking_keep_returns.py).
+        so = self.with_context(disable_cancel_warning=True, meli_keep_pending_returns=True)
+        res = so.action_cancel()
 
         if isinstance(res, dict):
             # El wizard se filtró igual. No damos por cancelado un dict.
@@ -2046,8 +2049,8 @@ class sale_order(models.Model):
                 "en vez de cancelar — se cancela por el camino interno _action_cancel()",
                 res.get('res_model') or res.get('type'), self.name,
             )
-            if hasattr(self, '_action_cancel'):
-                self._action_cancel()
+            if hasattr(so, '_action_cancel'):
+                so._action_cancel()
 
         cancelled = self.state == 'cancel'
         if not cancelled:
@@ -2300,6 +2303,40 @@ class sale_order(models.Model):
             return False
         return self._meli_cancel_finish(cancel_msg)
 
+    def _meli_cancel_stop_open_pickings(self, cancel_msg):
+        """26.672: ML canceló y la venta NO puede cancelarse (factura publicada sin resolver) =>
+        frenar los albaranes NO hechos (salida, y pick/pack previos) y liberar sus reservas, para
+        que nadie despache lo cancelado. Las devoluciones NO se tocan (son lo que hay que decidir)
+        ni lo ya hecho. Idempotente: sin albaranes abiertos no hace nada.
+        :return: recordset de los albaranes cancelados."""
+        self.ensure_one()
+        todo = self.picking_ids.filtered(
+            lambda p: p.state not in ('done', 'cancel') and p.picking_type_code in ('outgoing', 'internal')
+            and not any(m.origin_returned_move_id for m in p.move_ids))
+        if not todo:
+            return todo
+        stopped = self.env['stock.picking']
+        for p in todo:
+            try:
+                with self.env.cr.savepoint():
+                    p.action_cancel()
+                if p.state == 'cancel':
+                    stopped |= p
+            except Exception as e:
+                _logger.warning("meli_cancel %s: no se pudo frenar el albarán %s: %s", self.name, p.name, e)
+        if stopped:
+            done = self.picking_ids.filtered(lambda p: p.state == 'done' and p.picking_type_code == 'outgoing')
+            meli_message_post(
+                self,
+                "Cancelación de ML con factura publicada sin resolver: se FRENARON los albaranes que no "
+                "estaban hechos (%s) y se liberaron sus reservas. %sSi alguien ya retiró mercadería de "
+                "esos albaranes, comprobarlo físicamente. Motivo ML: %s" % (
+                    ", ".join(stopped.mapped("name")),
+                    ("Lo ya entregado (%s) se resuelve con la devolución. " % ", ".join(done.mapped("name"))) if done else "",
+                    cancel_msg),
+                once_key="cancel-stop-outs-%s-%s" % (self.id, "_".join(str(i) for i in sorted(stopped.ids))))
+        return stopped
+
     def meli_cancel_with_detail(self, cancel_msg, order_json=None, meli=None, config=None):
         """
         Cancela la orden forzando la cancelacion cuando Meli informa un cancel_detail.
@@ -2458,6 +2495,8 @@ class sale_order(models.Model):
 
         if _has_unresolved_posted_invoice:
             _logger.warning("meli_cancel_with_detail: orden %s NO cancelada — factura publicada sin resolver. Acción manual requerida.", self.name)
+            # 26.672: la venta no se puede cancelar, pero lo que NO salió no tiene que salir.
+            self._meli_cancel_stop_open_pickings(cancel_msg)
             # False, no None: el contrato del método es "¿quedó cancelada?". Acá no, a
             # propósito. Y NO se postea el cancel_msg: el chatter no afirma lo que no pasó.
             return self._meli_cancel_after_legacy(False, order_json=order_json, config=config)
@@ -4083,12 +4122,111 @@ class sale_order(models.Model):
         sanitize=False,
     )
 
-    @api.depends('meli_status', 'state', 'meli_status_detail',
-                 'invoice_ids.state', 'picking_ids.state', 'meli_cancel_covered')
+    # 26.672: lo que falta resolver de una cancelación de ML, AUNQUE la venta ya esté cancelada
+    # en Odoo. Stored para poder filtrar (Órdenes y Cotizaciones).
+    meli_cancel_followup = fields.Boolean(
+        string="ML: cancelación con pendientes", compute='_compute_meli_cancel_followup',
+        store=True, index=True, readonly=True,
+        help="MercadoLibre canceló la orden y queda algo por resolver en Odoo: una salida HECHA sin "
+             "devolución resuelta (falta crearla, está sin validar, o fue parcial) o una factura publicada "
+             "sin nota de crédito por el total. Incluye las ventas ya canceladas en Odoo.")
+
+    def _meli_cancel_return_report(self):
+        """Estado REAL de la devolución de cada salida HECHA de la venta (26.672).
+
+        El vínculo vive en la ENTRADA: `origin_returned_move_id` apunta a la salida; desde la salida
+        es `returned_move_ids`. (Antes se miraba `origin_returned_move_id` sobre la salida: siempre
+        vacío, y el cartel pedía «Crear devolución» aunque ya existiera.)
+
+        :return: lista de dicts {picking, state, returns, saldo, open, done, cancelled}; state ∈
+          'missing'   no hay ninguna devolución -> crearla (por el saldo)
+          'pending'   hay devolución sin validar/cancelar -> completarla (validar lo recibido)
+          'partial'   devoluciones hechas por menos de lo entregado -> queda saldo
+          'done'      devuelto todo lo entregado
+          'cancelled' la devolución se anuló (decisión tomada: no se regenera) -> verificar resolución
+        """
+        self.ensure_one()
+        res = []
+        for p in self.picking_ids.filtered(lambda x: x.state == 'done' and x.picking_type_code == 'outgoing'):
+            moves = p.move_ids.filtered(lambda m: m.state == 'done')
+            rmoves = moves.mapped('returned_move_ids')
+            rpicks = rmoves.mapped('picking_id')
+            done_r = rpicks.filtered(lambda r: r.state == 'done')
+            cancel_r = rpicks.filtered(lambda r: r.state == 'cancel')
+            open_r = rpicks - done_r - cancel_r
+            delivered, returned = {}, {}
+            for m in moves:
+                delivered[m.product_id] = delivered.get(m.product_id, 0.0) + m.quantity
+            for m in rmoves.filtered(lambda m: m.state == 'done'):
+                returned[m.product_id] = returned.get(m.product_id, 0.0) + m.quantity
+            saldo = {pr: q - returned.get(pr, 0.0) for pr, q in delivered.items()
+                     if q - returned.get(pr, 0.0) > 1e-9}
+            if not rpicks:
+                state = 'missing'
+            elif open_r:
+                state = 'pending'
+            elif cancel_r:
+                state = 'cancelled'
+            elif saldo:
+                state = 'partial'
+            else:
+                state = 'done'
+            res.append({'picking': p, 'state': state, 'returns': rpicks, 'saldo': saldo,
+                        'open': open_r, 'done': done_r, 'cancelled': cancel_r})
+        return res
+
+    def _meli_cancel_invoice_report(self):
+        """Facturas publicadas con algo SIN regularizar (sin nota de crédito publicada por el total).
+        Campo del core: reversal_move_id (16/17) | reversal_move_ids (18+).
+        :return: lista de dicts {invoice, resta, drafts}."""
+        self.ensure_one()
+        res = []
+        for inv in self.invoice_ids.filtered(lambda i: i.move_type == 'out_invoice' and i.state == 'posted'):
+            if inv.payment_state == 'reversed':
+                continue
+            revs = self.env['account.move']
+            for _f in ('reversal_move_ids', 'reversal_move_id'):
+                if _f in inv._fields:
+                    revs = inv[_f]
+                    break
+            credited = sum(revs.filtered(lambda r: r.state == 'posted').mapped('amount_total'))
+            resta = inv.amount_total - credited
+            if inv.currency_id.compare_amounts(resta, 0.0) > 0:
+                res.append({'invoice': inv, 'resta': resta,
+                            'drafts': revs.filtered(lambda r: r.state == 'draft')})
+        return res
+
+    def _meli_cancel_pending_items(self):
+        """(devoluciones por resolver, facturas por regularizar) de una venta cancelada en ML."""
+        self.ensure_one()
+        rets = [r for r in self._meli_cancel_return_report() if r['state'] in ('missing', 'pending', 'partial')]
+        return rets, self._meli_cancel_invoice_report()
+
+    @api.depends('meli_status', 'state', 'meli_cancel_covered', 'picking_ids.state',
+                 'picking_ids.move_ids.state', 'picking_ids.move_ids.quantity',
+                 'picking_ids.move_ids.returned_move_ids.state',
+                 'invoice_ids.state', 'invoice_ids.amount_total', 'invoice_ids.payment_state',
+                 'invoice_ids.reversal_move_id.state', 'invoice_ids.reversal_move_id.amount_total')
+    def _compute_meli_cancel_followup(self):
+        for order in self:
+            if order.meli_status != 'cancelled' or order.meli_cancel_covered:
+                order.meli_cancel_followup = False
+                continue
+            rets, invs = order._meli_cancel_pending_items()
+            order.meli_cancel_followup = bool(rets or invs)
+
+    @api.depends('meli_status', 'state', 'meli_status_detail', 'meli_cancel_followup',
+                 'invoice_ids.state', 'picking_ids.state', 'meli_cancel_covered',
+                 'picking_ids.move_ids.returned_move_ids.state', 'invoice_ids.reversal_move_id.state')
     def _compute_meli_cancel_pending_banner(self):
         for order in self:
-            # Solo mostrar cuando ML canceló pero Odoo NO está cancelado
-            if order.meli_status != 'cancelled' or order.state == 'cancel' or order.meli_cancel_covered:
+            # Sólo cuando ML canceló. 26.672: con la venta ya cancelada en Odoo, sigue mientras queden
+            # pendientes (antes el cartel desaparecía con la cancelación y quedaba la factura sola).
+            if order.meli_status != 'cancelled' or order.meli_cancel_covered:
+                order.meli_cancel_pending_banner = False
+                continue
+            pend_rets, pend_invs = order._meli_cancel_pending_items()
+            if order.state == 'cancel' and not (pend_rets or pend_invs):
                 order.meli_cancel_pending_banner = False
                 continue
 
@@ -4144,52 +4282,85 @@ class sale_order(models.Model):
                     ) if (by_es or date_display) else Markup(''),
                 )
 
-            # Detectar documentos pendientes
-            done_pickings = order.picking_ids.filtered(
-                lambda p: p.state == 'done' and p.picking_type_code == 'outgoing'
-            )
-            has_return = done_pickings.filtered(
-                lambda p: any(p.move_ids.mapped('origin_returned_move_id'))
-            )
-            needs_return = done_pickings - has_return
-            posted_invoices = order.invoice_ids.filtered(
-                lambda i: i.move_type == 'out_invoice' and i.state == 'posted'
-            )
+            # 26.672: pasos según el estado REAL de cada devolución / factura
+            def _link(rec):
+                return Markup('<a href="/web#id={i}&amp;model=stock.picking&amp;view_type=form">{n}</a>').format(
+                    i=rec.id, n=html_escape(rec.name))
+
+            def _saldo_txt(saldo):
+                return ', '.join('%s × %s' % (pr.display_name, ('%g' % q)) for pr, q in saldo.items())
 
             steps_html = Markup('')
             step_n = 1
-            if needs_return:
-                names = ', '.join(needs_return.mapped('name'))
+            for r in order._meli_cancel_return_report():
+                out, st = r['picking'], r['state']
+                if st == 'missing':
+                    steps_html += Markup(
+                        '<li style="margin-bottom:6px;"><b>Paso {n}:</b> Crear la devolución (albarán de entrada) '
+                        'de {out} por: <b>{saldo}</b>'
+                        '<br/><span style="font-size:12px;color:#555;">Ir al albarán → Devolver. Una sola devolución '
+                        'por la cantidad que corresponda.</span></li>'
+                    ).format(n=step_n, out=_link(out), saldo=html_escape(_saldo_txt(r['saldo'])))
+                    step_n += 1
+                elif st == 'pending':
+                    names = Markup(', ').join(_link(x) for x in r['open'])
+                    steps_html += Markup(
+                        '<li style="margin-bottom:6px;"><b>Paso {n}:</b> Completar la devolución ya creada {rets} '
+                        '(de {out}): abrirla y validar <b>sólo lo que efectivamente se recibió</b>; si la mercadería '
+                        'no vuelve, cancelarla.</li>'
+                    ).format(n=step_n, rets=names, out=_link(out))
+                    step_n += 1
+                elif st == 'partial':
+                    steps_html += Markup(
+                        '<li style="margin-bottom:6px;"><b>Paso {n}:</b> Devolución parcial de {out} ({rets}): '
+                        'resta devolver <b>{saldo}</b>.</li>'
+                    ).format(n=step_n, out=_link(out),
+                             rets=Markup(', ').join(_link(x) for x in r['done']),
+                             saldo=html_escape(_saldo_txt(r['saldo'])))
+                    step_n += 1
+                elif st == 'done':
+                    steps_html += Markup(
+                        '<li style="margin-bottom:6px;color:#388e3c;">✓ Devolución hecha de {out}: {rets}</li>'
+                    ).format(out=_link(out), rets=Markup(', ').join(_link(x) for x in r['done']))
+                else:  # cancelled
+                    steps_html += Markup(
+                        '<li style="margin-bottom:6px;color:#8d6e63;">Devolución de {out} ANULADA ({rets}): '
+                        'verificar cómo se resolvió; no se regenera sola.</li>'
+                    ).format(out=_link(out), rets=Markup(', ').join(_link(x) for x in r['cancelled']))
+            for r in pend_invs:
+                inv = r['invoice']
+                drafts = (' Hay una nota de crédito en borrador: %s.' % ', '.join(r['drafts'].mapped('name'))
+                          if r['drafts'] else '')
                 steps_html += Markup(
-                    '<li style="margin-bottom:6px;">'
-                    '<b>Paso {n}:</b> Crear devolución (albarán de entrada) para: <b>{names}</b>'
-                    '<br/><span style="font-size:12px;color:#555;">Ir al albarán → Devolver</span>'
-                    '</li>'
-                ).format(n=step_n, names=html_escape(names))
-                step_n += 1
-            if has_return:
-                names = ', '.join(has_return.mapped('name'))
-                steps_html += Markup(
-                    '<li style="margin-bottom:6px;color:#388e3c;">'
-                    '✓ Devolución ya creada para: <b>{names}</b>'
-                    '</li>'
-                ).format(names=html_escape(names))
-            if posted_invoices:
-                names = ', '.join(posted_invoices.mapped('name'))
-                steps_html += Markup(
-                    '<li style="margin-bottom:6px;">'
-                    '<b>Paso {n}:</b> Emitir Nota de Crédito para: <b>{names}</b>'
+                    '<li style="margin-bottom:6px;"><b>Paso {n}:</b> Regularizar la factura <b>{name}</b>: '
+                    'falta nota de crédito por <b>{resta}</b> {cur}.{drafts}'
                     '<br/><span style="font-size:12px;color:#555;">'
-                    'Ir a la factura → Agregar Nota de Crédito</span>'
-                    '</li>'
-                ).format(n=step_n, names=html_escape(names))
+                    'Ir a la factura → Agregar Nota de Crédito</span></li>'
+                ).format(n=step_n, name=html_escape(inv.name), resta=html_escape('%.2f' % r['resta']),
+                         cur=html_escape(inv.currency_id.name or ''), drafts=html_escape(drafts))
                 step_n += 1
-            steps_html += Markup(
-                '<li style="margin-bottom:4px;">'
-                '<b>Paso {n}:</b> Cancelar esta orden de venta manualmente'
-                '</li>'
-            ).format(n=step_n)
+            stopped = order.picking_ids.filtered(
+                lambda p: p.state == 'cancel' and p.picking_type_code in ('outgoing', 'internal')
+                and not any(p.move_ids.mapped('origin_returned_move_id')))
+            if stopped and order.state != 'cancel':
+                steps_html += Markup(
+                    '<li style="margin-bottom:6px;color:#388e3c;">✓ Salidas no hechas frenadas (sin reservas): {names}</li>'
+                ).format(names=Markup(', ').join(_link(x) for x in stopped))
+            if order.state != 'cancel':
+                steps_html += Markup(
+                    '<li style="margin-bottom:4px;">'
+                    '<b>Paso {n}:</b> Cancelar esta orden de venta manualmente'
+                    '</li>'
+                ).format(n=step_n)
 
+            if order.state == 'cancel':
+                title = 'Cancelada en MercadoLibre y en Odoo — quedan pendientes'
+                subtitle = ('La venta figura cancelada, pero la mercadería y/o el comprobante todavía no '
+                            'están resueltos. El estado de la venta por sí solo no cierra el seguimiento.')
+            else:
+                title = 'Cancelada en MercadoLibre — pendiente en Odoo'
+                subtitle = ('ML canceló esta orden pero no se pudo cancelar automáticamente en Odoo '
+                            'por existir entregas realizadas y/o facturas emitidas.')
             order.meli_cancel_pending_banner = Markup("""
 <div style="background:#fff3e0;border-left:6px solid #f57c00;border-radius:4px;
             padding:16px 20px;margin-bottom:14px;position:relative;">
@@ -4204,11 +4375,10 @@ class sale_order(models.Model):
       <span style="font-size:26px;line-height:1;">⚠️</span>
       <div>
         <div style="font-size:16px;font-weight:800;color:#e65100;line-height:1.2;">
-          Cancelada en MercadoLibre — pendiente en Odoo
+          {title}
         </div>
         <div style="font-size:12px;color:#6d4c41;margin-top:2px;">
-          ML canceló esta orden pero no se pudo cancelar automáticamente en Odoo
-          por existir entregas realizadas y/o facturas emitidas.
+          {subtitle}
         </div>
       </div>
     </div>
@@ -4223,7 +4393,7 @@ class sale_order(models.Model):
     </div>
   </div>
 </div>
-""").format(reason=reason_html, steps=steps_html)
+""").format(reason=reason_html, steps=steps_html, title=title, subtitle=subtitle)
 
 def _meli_item_ref(Item):
     """26.318: id del ítem para el log, sea el dict de ML o un mercadolibre.order_items (el armado del
