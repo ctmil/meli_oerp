@@ -2093,3 +2093,10 @@ Fix 5/5 en 16-19; control origin 26.333 en 18: 5 FAIL de 5. Suites /meli_oerp,/m
 - **Fix:** `models/meli_util.py:MeliApiNoSDK._parse_response` — todo dict de un status >= 400 sale con
   `error` (el `code` de ML o `http_<status>`) y `status`. El caso «body vacío» (4-ago) queda igual.
 - **Test:** `tests/test_put_rechazado_no_es_exito.py` (tag `meli_put_rechazado`).
+
+## 26.673 (22-dic-2026) — «Imprimir Guías» con más de 50 envíos o con uno no imprimible fallaba entero
+- **Causa:** `/meli/shipment_labels` mandaba todos los ids en una llamada (tope de ML: 50) e incluía FULL / sin habilitar ⇒ 400.
+- **Fix:** tandas de 50 unidas (`shipment_labels.combine_zpl`, `merge_pdf`) y `_meli_label_printable()` en el asistente.
+- **Deuda (previa, sin tocar):** `mercadolibre.shipment.company_id` es related NO guardado y la regla multi-compañía filtra por él:
+  con 300.000 envíos y `work_mem` de 4 MB la lista de Envíos SIN filtros pasa los 25 s (0,2 s con 64 MB). Salida: guardarlo,
+  con llenado por SQL.

@@ -12,6 +12,10 @@
                   <field name="shipping_id"/>
                   <field name="status"/>
                   <field name="substatus"/>
+                  <field name="meli_sku" optional="show"/>
+                  <field name="meli_label_state" optional="show" widget="badge"
+                         decoration-warning="meli_label_state == 'pending'"
+                         decoration-success="meli_label_state == 'printed'"/>
                   <field name="date_created"/>
                   <field name="last_updated"/>
                   <field name="tracking_method" />
@@ -91,6 +95,9 @@
                         <field name="mode"/>
                         <field name="shipping_mode"/>
                         <field name="logistic_type"/>
+                        <field name="meli_sku"/>
+                        <field name="meli_label_state"/>
+                        <field name="meli_label_opened_date" invisible="not meli_label_opened_date"/>
                       </group>
                     </group>
                     <group string="Orders">
@@ -191,12 +198,20 @@
             <field name="arch" type="xml">
         	    <search string="Search MercadoLibre Shipments Information">
                     <field name="shipping_id" />
+                    <field name="meli_sku"/>
                     <field name="status"/>
                     <field name="substatus"/>
                     <field name="logistic_type"/>
                     <field name="tracking_method" />
                     <field name="receiver_address_name"/>
                     <field name="tracking_number"/>
+
+                    <!-- 26.673: etiquetas -->
+                    <filter name="label_pending" string="Etiqueta pendiente de imprimir"
+                            domain="[('meli_label_state','=','pending')]"/>
+                    <filter name="label_printed" string="Etiqueta impresa"
+                            domain="[('meli_label_state','=','printed')]"/>
+                    <separator/>
 
                     <!-- Filtros de estado -->
                     <filter name="status_handling" string="En preparación (handling)"
@@ -224,6 +239,8 @@
                     <separator/>
 
                     <!-- Agrupaciones -->
+                    <filter name="group_sku" string="SKU"
+                            context="{'group_by': 'meli_sku'}"/>
                     <filter name="group_status" string="Estado"
                             context="{'group_by': 'status'}"/>
                     <filter name="group_logistic_type" string="Tipo logístico"
@@ -250,6 +267,24 @@
             action="action_meli_shipment_tree"
             parent="menu_meli"
             name="Envíos" />
+
+        <record id="action_meli_label_mark_printed" model="ir.actions.server">
+            <field name="name">Marcar etiqueta de ML como impresa</field>
+            <field name="model_id" ref="model_mercadolibre_shipment"/>
+            <field name="binding_model_id" ref="model_mercadolibre_shipment"/>
+            <field name="binding_view_types">list,form</field>
+            <field name="state">code</field>
+            <field name="code">records.action_meli_label_mark_printed()</field>
+        </record>
+
+        <record id="action_meli_label_unmark_printed" model="ir.actions.server">
+            <field name="name">Volver etiqueta de ML a pendiente</field>
+            <field name="model_id" ref="model_mercadolibre_shipment"/>
+            <field name="binding_model_id" ref="model_mercadolibre_shipment"/>
+            <field name="binding_view_types">list,form</field>
+            <field name="state">code</field>
+            <field name="code">records.action_meli_label_unmark_printed()</field>
+        </record>
 
         <record id="view_mercadolibre_shipment_print" model="ir.ui.view">
               <field name="name">Imprimir Guias de MercadoLibre</field>
