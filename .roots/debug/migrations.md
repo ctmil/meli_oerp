@@ -4,6 +4,14 @@
 
 ---
 
+### 17.0.26.673 — `pre-migrate.py`: `mercadolibre_shipment.meli_sku` por SQL (22-dic-2026)
+- Crea y llena la columna ANTES de cargar el modelo ⇒ Odoo no calcula el campo fila por fila. Medido en 18.0 con 300.000 envíos:
+  5–8 s. Idempotente (sólo vacíos). También crea la columna en `mercadolibre_bind_shipment`, sin llenarla.
+- `meli_label_downloaded_date` / `meli_label_opened_date` nacen vacías: para lo ya existente manda el estado de ML.
+- Rollback por código: columnas huérfanas, inocuas.
+
+---
+
 ### 17.0.26.672 — sin script de migración (22-dic-2026, seguimiento de cancelaciones ML)
 - Campo nuevo `sale.order.meli_cancel_followup` (Boolean, stored, index, compute): el `-u` crea la columna y la CALCULA sobre
   todas las ventas (cortocircuito: no canceladas en ML ⇒ False sin leer albaranes). En bases grandes medir el tiempo del `-u`.
