@@ -4,6 +4,13 @@
 
 ---
 
+### 19.0.26.674 — post-migrate (22-dic-2026, cancelaciones con pendientes)
+- Recalcula `sale.order.meli_cancel_followup` en las ventas con `meli_status = 'cancelled'`: cambiar el compute de un campo guardado no
+  toca las filas existentes. Escribe por SQL sólo las que cambian; idempotente; un error en una venta se registra y sigue.
+  Rollback por código: el valor queda, inocuo.
+
+---
+
 ### 19.0.26.673 — `pre-migrate.py`: `mercadolibre_shipment.meli_sku` por SQL (22-dic-2026)
 - Crea y llena la columna ANTES de cargar el modelo ⇒ Odoo no calcula el campo fila por fila. Medido en 18.0 con 300.000 envíos:
   5–8 s. Idempotente (sólo vacíos). También crea la columna en `mercadolibre_bind_shipment`, sin llenarla.
