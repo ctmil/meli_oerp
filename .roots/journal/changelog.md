@@ -1,5 +1,26 @@
 # meli_oerp - Changelog
 
+## 19.0.26.673 — 22-dic-2026 · Envíos: qué etiquetas faltan imprimir, SKU del paquete y etiquetas combinadas por SKU (pedido de un cliente)
+- **Filtros «Etiqueta pendiente de imprimir» y «Etiqueta impresa»** en Envíos, columna «Etiqueta» y campo `meli_label_state`
+  (calculado y buscable, sin columna: No lleva · Sin habilitar por ML · Pendiente · Impresa). Criterio en `models/shipment_labels.py`.
+  - **Pendiente:** me2, no FULL, `ready_to_ship`, que nadie abrió desde Odoo y que ML tiene en `ready_to_print`; **o** que sigue en
+    el depósito (printed, in_packing_list, ready_for_pickup…) y la única que la bajó fue Odoo (`meli_label_downloaded_date`).
+    Motivo: para ML, bajarla por API ya es «impresa»; con la descarga automática prendida el estado de ML no dice si está en papel.
+  - **Impresa:** ML la registró impresa y no la bajó Odoo, o una persona abrió el combinado / la marcó (`meli_label_opened_date`).
+  - Es según el último dato del envío en Odoo: lo refrescan el cron de etiquetas, la re-importación o «Actualizar datos de envío».
+- Acciones masivas «Marcar etiqueta de ML como impresa» y «Volver etiqueta de ML a pendiente».
+- **`meli_sku`** (Char, stored, index): columna, búsqueda, agrupación y orden. Lista ordenada y sin repetir de los SKU del paquete
+  (SKU de Odoo → SKU de la publicación → código de la publicación): el mismo producto comparte valor exacto y el carrito mixto
+  queda en su grupo. Renombrar el SKU de un producto no recalcula el histórico. Sólo escribe si cambió.
+- **Combinado de «Imprimir Guías»:** ordenado por SKU y sin envíos repetidos. ML acepta 50 envíos por llamada (más ⇒ 400): el link
+  pide en tandas y entrega UN archivo (hasta 200). Quedan afuera, informados, los que harían rechazar la tanda entera (FULL, fuera de
+  me2, sin habilitar). Si una tanda falla se informa el error: nunca un archivo incompleto.
+  - ZPL: los bloques se reordenan en Odoo por número de envío; si alguno no se reconoce, queda como lo mandó ML.
+  - PDF: se piden en ese orden; ML arma la hoja y su documentación no garantiza que lo respete (sin confirmar).
+  - Modo «ZPL (txt)»: el combinado baja como `.zpl` plano (antes, el zip). La descarga individual toma el archivo con `^XA`,
+    no el primero del zip.
+- Migración pre: `meli_sku` por SQL. Tests `meli_26673` (13).
+
 ## 19.0.26.672 — 22-dic-2026 · Cancelación de ML: el cartel lee el estado real de la devolución, sigue con la venta cancelada y frena lo que no salió
 - **Bug:** el cartel «Cancelada en MercadoLibre — pendiente en Odoo» decidía «devolución ya creada» mirando
   `origin_returned_move_id` **sobre la salida** (siempre vacío: el vínculo vive en la entrada) ⇒ pedía «Crear devolución»
