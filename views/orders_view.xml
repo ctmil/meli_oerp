@@ -55,7 +55,7 @@
                   <!-- 26.672: cancelada en ML con algo por resolver (salida hecha sin devolución resuelta o factura
                        sin nota de crédito por el total). INCLUYE las ventas ya canceladas en Odoo (en Órdenes la acción
                        las excluye por dominio: se ven en Cotizaciones). -->
-                  <filter string="ML: cancelaciones con pendientes (incluye canceladas)" name="meli_cancel_followup_filter"
+                  <filter string="ML: cancelaciones con pendientes" name="meli_cancel_followup_filter"
                           domain="[('meli_cancel_followup', '=', True)]"/>
                 </xpath>
             </field>
@@ -143,7 +143,7 @@
                   <!-- 26.672: cancelada en ML con algo por resolver (salida hecha sin devolución resuelta o factura
                        sin nota de crédito por el total). INCLUYE las ventas ya canceladas en Odoo (en Órdenes la acción
                        las excluye por dominio: se ven en Cotizaciones). -->
-                  <filter string="ML: cancelaciones con pendientes (incluye canceladas)" name="meli_cancel_followup_filter"
+                  <filter string="ML: cancelaciones con pendientes" name="meli_cancel_followup_filter"
                           domain="[('meli_cancel_followup', '=', True)]"/>
                 </xpath>
             </field>
@@ -599,6 +599,22 @@
             action="action_meli_orders_tree"
             parent="menu_meli"
             name="Ordenes" />
+
+        <!-- 26.674: TODAS las cancelaciones de ML con pendientes en una lista, canceladas en Odoo incluidas
+             (la acción «Órdenes» del core las excluye por su propio dominio). -->
+        <record id="action_meli_cancel_pending_orders" model="ir.actions.act_window">
+            <field name="name">Cancelaciones ML con pendientes</field>
+            <field name="res_model">sale.order</field>
+            <field name="view_mode">list,form</field>
+            <field name="search_view_id" ref="sale.view_sales_order_filter"/>
+            <field name="domain">[('meli_status','=','cancelled')]</field>
+            <field name="context">{'search_default_meli_cancel_followup_filter': 1, 'create': False}</field>
+        </record>
+
+        <menuitem id="menu_meli_cancel_pending_orders"
+            action="action_meli_cancel_pending_orders"
+            parent="menu_meli"
+            name="Cancelaciones con pendientes" />
 
         <menuitem id="menu_meli_buyers"
             action="action_meli_buyers_tree"
