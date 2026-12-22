@@ -97,6 +97,7 @@ MELI_SHIP_NO_CARRIER_NOTE = "Sin servicio de envio o carrier."
 from .meli_util import meli_instance_url, meli_instance_session
 from .receiver_cost import receiver_buyer_cost, seller_collected_shipping, pack_receiver_cost, receiver_gross_cost
 from .receiver_cost import sender_seller_cost, seller_cost_from_senders
+from . import shipment_labels as _labels
 
 #
 #     https://www.odoo.com/fr_FR/forum/aide-1/question/solved-call-report-and-save-result-to-attachment-133244
@@ -273,7 +274,7 @@ class mercadolibre_shipment_print(models.TransientModel):
         # ------------------------------------------------------------
         # 2) Iterate shipments (NO print_mode mutation here)
         # ------------------------------------------------------------
-        for shipid in shipment_ids:
+        for shipid in shipment_obj._meli_label_sorted_ids(shipment_ids):  # 26.673: por SKU
             shipment = shipment_obj.browse(shipid)
 
             ship_report = shipment.shipment_print(
@@ -320,7 +321,7 @@ class mercadolibre_shipment_print(models.TransientModel):
         # ------------------------------------------------------------
         # 3) Build FINAL MELI URLs (single source of truth)
         # ------------------------------------------------------------
-        response_type = "zpl2" if resolved_print_mode in ("zpl", "zpl_txt") else "pdf"
+        response_type = {"zpl": "zpl2", "zpl_txt": "zpl_txt"}.get(resolved_print_mode, "pdf")
 
         # un caso: URL de Odoo sin token (antes: api.mercadolibre.com/...&access_token=...)
         for tkey, token_data in result["by_token"].items():
@@ -381,18 +382,25 @@ class mercadolibre_shipment_print(models.TransientModel):
         shipment_obj = self.env['mercadolibre.shipment']
         warningobj = self.env['meli.warning']
 
-        for shipid in shipment_ids:
+        # 26.673: el combinado sale ordenado por SKU y sin repetir envíos (dos entregas de la misma venta).
+        for shipid in shipment_obj._meli_label_sorted_ids(shipment_ids):
             shipment = shipment_obj.browse(shipid)
             ship_report = shipment.shipment_print( meli=meli, config=config, include_ready_to_print=include_ready_to_print )
 
-            print_mode = mercadolibre_shipment_print_guide_mode
-            if (config and "mercadolibre_shipment_print_guide" in config._fields):
-                if (config["mercadolibre_shipment_print_guide_mode"]):
-                    print_mode = config["mercadolibre_shipment_print_guide_mode"]        
+            # 26.673: el formato es el de la cuenta del envío (con multi-cuenta `config` llega vacío).
+            print_mode = shipment._meli_label_print_mode(shipment._meli_label_config(config))
+
+            # 26.673: ML rechaza (400) la tanda ENTERA si va un envío sin etiqueta: FULL, fuera de me2 o
+            # que todavía no habilitó. Se dejan afuera del link y se informan.
+            printable = bool(shipment) and shipment._meli_label_printable()
+            if shipment and shipment.status == "ready_to_ship" and not printable:
+                ship_report['message'] = (str(shipment.shipping_id) + " - " + (
+                    "No lleva etiqueta del vendedor" if shipment.meli_label_state == 'none'
+                    else "Mercado Libre todavía no habilitó la etiqueta") + " (" + str(shipment.substatus or '') + ")")
 
             reporte = reporte + sep + str( ship_report['message'] )
 
-            if (shipment and shipment.status=="ready_to_ship"):
+            if printable:
                 # un caso: se agrupa por cuenta con un hash del token (nunca el token como clave,
                 # porque este dict se guarda en full_links) y el link es de Odoo, sin token.
                 atoken = ship_report['access_token']
@@ -407,7 +415,7 @@ class mercadolibre_shipment_print(models.TransientModel):
 
                     full_url_link_pdf[tkey]['full_link'] = _meli_labels_view_url(full_url_link_pdf[tkey]['record_ids'], "pdf")
                     if (print_mode in ("zpl","zpl_txt")):
-                        full_url_link_pdf[tkey]['full_link'] = _meli_labels_view_url(full_url_link_pdf[tkey]['record_ids'], "zpl2")
+                        full_url_link_pdf[tkey]['full_link'] = _meli_labels_view_url(full_url_link_pdf[tkey]['record_ids'], "zpl_txt" if print_mode == "zpl_txt" else "zpl2")
 
             sep = "<br>"+"\n"
 
@@ -645,6 +653,85 @@ class mercadolibre_shipment(models.Model):
                 rec.handling_limit_status = 'urgent'
             else:
                 rec.handling_limit_status = 'ok'
+
+    # ------------------------------------------------------------------ #
+    #  26.673: SKU del envío y estado de la etiqueta (ver shipment_labels.py)
+    # ------------------------------------------------------------------ #
+    meli_sku = fields.Char(
+        string="SKU", compute='_compute_meli_sku', store=True, index=True, copy=False,
+        help="SKU de los productos del paquete. Con varios productos, la lista ordenada: así los envíos del "
+             "mismo producto quedan juntos y los paquetes mixtos aparte.")
+    meli_label_downloaded_date = fields.Datetime(
+        string="Etiqueta bajada por Odoo", copy=False, readonly=True,
+        help="Odoo bajó la etiqueta cuando Mercado Libre la tenía sin imprimir. Para Mercado Libre eso ya "
+             "cuenta como impresa; para Odoo sigue pendiente hasta que una persona la abra.")
+    meli_label_opened_date = fields.Datetime(
+        string="Etiqueta abierta para imprimir", copy=False, readonly=True,
+        help="Una persona abrió el archivo de etiquetas de «Imprimir Guías», o la marcó como impresa.")
+    meli_label_state = fields.Selection(
+        _labels.LABEL_STATES, string="Etiqueta", compute='_compute_meli_label_state',
+        search='_search_meli_label_state',
+        help="Según el último dato del envío traído de Mercado Libre.")
+
+    @api.depends('orders.order_items.product_id', 'orders.order_items.seller_sku',
+                 'orders.order_items.seller_custom_field', 'orders.order_items.order_item_id',
+                 'order.order_items.product_id', 'order.order_items.seller_sku',
+                 'order.order_items.seller_custom_field', 'order.order_items.order_item_id')
+    def _compute_meli_sku(self):
+        # No depende de product.default_code a propósito: renombrar un SKU no recalcula todo el histórico.
+        for rec in self:
+            sku = _labels.join_skus(
+                _labels.item_sku(i.product_id.default_code, i.seller_sku, i.seller_custom_field,
+                                 i.order_item_id, i.order_item_variation_id)
+                for i in (rec.orders | rec.order).order_items)
+            # Se asigna sólo si cambió: cada re-importación reescribe los ítems con lo mismo, y un UPDATE
+            # de más sobre el envío choca con los otros crons.
+            if (rec.meli_sku or False) != sku:
+                rec.meli_sku = sku
+
+    @api.depends('status', 'substatus', 'logistic_type', 'mode', 'date_first_printed',
+                 'meli_label_downloaded_date', 'meli_label_opened_date')
+    def _compute_meli_label_state(self):
+        for rec in self:
+            rec.meli_label_state = _labels.label_state(
+                rec.status, rec.substatus, rec.logistic_type, rec.mode, rec.date_first_printed,
+                rec.meli_label_downloaded_date, rec.meli_label_opened_date)
+
+    def _search_meli_label_state(self, operator, value):
+        return _labels.label_state_search(operator, value)
+
+    def _meli_label_printable(self):
+        """ML entrega (o vuelve a entregar) la etiqueta de este envío."""
+        self.ensure_one()
+        return (self.status == 'ready_to_ship' and self.logistic_type != 'fulfillment'
+                and (self.mode or 'me2') == 'me2' and (self.substatus or '') not in _labels.LABEL_NOT_YET)
+
+    def _meli_label_config(self, config=None):
+        """Configuración que manda para la etiqueta. meli_oerp_multiple devuelve la de la cuenta."""
+        return config or self.env.user.company_id
+
+    @api.model
+    def _meli_label_sorted_ids(self, ids):
+        """Ids sin repetir, ordenados por SKU (sin SKU al final); a igual SKU, el más viejo primero."""
+        ships = self.browse(list(dict.fromkeys(ids)))
+        return ships.sorted(key=lambda s: (not s.meli_sku, s.meli_sku or '', s.date_created or datetime.max, s.id)).ids
+
+    def _meli_label_mark_opened(self):
+        ships = self.sudo().filtered(lambda s: not s.meli_label_opened_date)
+        if ships:
+            ships.write({'meli_label_opened_date': fields.Datetime.now()})
+
+    def action_meli_label_mark_printed(self):
+        """Acción masiva: la etiqueta ya está en papel (se imprimió por otro lado)."""
+        self.filtered(lambda s: s.meli_label_state == 'pending')._meli_label_mark_opened()
+
+    def action_meli_label_unmark_printed(self):
+        """Acción masiva: deshace la marca. Vuelve a pendiente lo que siga sin despachar."""
+        for ship in self.sudo().filtered('meli_label_opened_date'):
+            vals = {'meli_label_opened_date': False}
+            if not ship.meli_label_downloaded_date and ship.substatus != 'ready_to_print':
+                vals['meli_label_downloaded_date'] = ship.meli_label_opened_date
+            ship.write(vals)
 
     # ------------------------------------------------------------------ #
     #  Gate: ¿se puede imprimir la etiqueta?                              #
@@ -2535,9 +2622,10 @@ class mercadolibre_shipment(models.Model):
                 if is_zip:
                     try:
                         with zipfile.ZipFile(io.BytesIO(data)) as zf:
-                            names = zf.namelist()
-                            if names:
-                                data = zf.read(names[0])
+                            # 26.673: el zip puede traer además un PDF de control
+                            member = _labels.zpl_member(zf)
+                            if member:
+                                data = zf.read(member)
                     except Exception as zerr:
                         _logger.warning("No se pudo extraer ZPL del zip para %s: %s", shipping_id, zerr)
                 vals["pdf_filename"] = "Shipment_"+shipping_id+".zpl"
@@ -2545,6 +2633,9 @@ class mercadolibre_shipment(models.Model):
                 # "ZPL (zip)": se conserva el paquete tal cual lo entrega ML.
                 vals["pdf_filename"] = "Shipment_"+shipping_id+(".zip" if is_zip else ".zpl")
             vals["pdf_file"] = base64.b64encode(data)
+        # 26.673: ML la da por impresa desde esta descarga; queda anotado que la bajó Odoo, no una persona.
+        if vals and self.substatus == 'ready_to_print' and not self.meli_label_downloaded_date:
+            vals["meli_label_downloaded_date"] = fields.Datetime.now()
         return vals
 
     def shipment_print( self, meli=None, config=None, include_ready_to_print=None ):
