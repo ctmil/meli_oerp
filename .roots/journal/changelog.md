@@ -1,5 +1,17 @@
 # meli_oerp - Changelog
 
+## 16.0.26.674 — 22-dic-2026 · Cancelaciones de ML: nota de crédito en borrador, saldo de devoluciones anuladas y filtro igual al cartel (pedido de un cliente)
+- **Nota de crédito en borrador sin número:** el cartel no llevaba a la nota (el cartel concatenaba su nombre, vacío). Ahora enlaza la nota existente con su
+  importe, pide completarla y no crear otra; muestra facturado, regularizado y saldo, y avisa si la factura registra cobros.
+- **Saldo de la devolución:** manda lo entregado menos lo devuelto hecho. Anular una devolución ya no da el caso por resuelto.
+- **Una sola condición** (`_meli_cancel_is_pending`) para el cartel y para «ML: cancelaciones con pendientes»: la venta sin cancelar
+  en Odoo y la salida todavía abierta también cuentan. `meli_cancel_covered` sigue sin seguimiento. Migración que recalcula lo guardado.
+- **Permisos:** el cartel se calcula con sudo; un perfil sin acceso a facturación o envíos ya no recibe error al abrir la venta.
+- **Freno de despacho que falla:** paso «NO despachar» en el cartel, aviso y una tarea. No confunde el guardado de una devolución con una salida.
+- **FULL entregado con la salida anulada:** se muestra la contradicción en lugar de «salidas frenadas».
+- Menú MercadoLibre → **Cancelaciones con pendientes** (vigentes y canceladas).
+- Tests: `tests/test_26674_cancel_pendientes.py` (13).
+
 ## 16.0.26.673 — 22-dic-2026 · Envíos: qué etiquetas faltan imprimir, SKU del paquete y etiquetas combinadas por SKU (pedido de un cliente)
 - **Filtros «Etiqueta pendiente de imprimir» y «Etiqueta impresa»** en Envíos, columna «Etiqueta» y campo `meli_label_state`
   (calculado y buscable, sin columna: No lleva · Sin habilitar por ML · Pendiente · Impresa). Criterio en `models/shipment_labels.py`.

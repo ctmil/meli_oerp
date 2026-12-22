@@ -2,6 +2,15 @@
 
 > Historial de correcciones implementadas.
 
+## 22 dic 2026 — 26.674: venta con nota de crédito en borrador, saldo perdido al anular una devolución y filtro distinto del cartel `[16.0]`
+**Causa:** (1) `', '.join(drafts.mapped('name'))` con `name` vacío (False en 18+, «/» en 16/17); (2) el estado `cancelled` se evaluaba antes
+que el saldo y no contaba como pendiente; (3) el indicador guardado no contaba la venta sin cancelar, el cartel sí; (4) `account.move` y
+`mercadolibre.shipment` leídos sin sudo desde un perfil de depósito.
+**Fix:** `_meli_cancel_return_report`, `_meli_cancel_is_pending`, `_meli_cancel_open_outs`, cartel con `compute_sudo`.
+**Prueba:** test_26674_cancel_pendientes (13). Un caso nuevo de cartel se prueba siempre leyendo el cartel, no sólo el indicador.
+
+---
+
 ## 26.641 (9-dic-2026) — GC de notificaciones: la query de candidatos no terminaba (cuadrática)
 - **Síntoma:** autovacuum `_gc_meli_notifications` cortado a los 66 s en la query de candidatos (2 ERROR + worker kill -9 esperándola).
 - **Causa:** `NOT EXISTS` correlacionado `s.resource = n.resource AND s.id <> n.id AND <vivo>` + `ORDER BY id LIMIT` ⇒ nested loop
