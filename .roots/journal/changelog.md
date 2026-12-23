@@ -673,7 +673,7 @@ Mercado Libre marca las ventas sin envío («acordar la entrega» con el comprad
 - `rjson.get("error")` en el refresh: con el 401 sin clave `error` el `rjson["error"]` daba KeyError.
 
 ## 19.0.26.249 — 19-oct-2026 · descuento del vendedor restado dos veces, IVA de una sola compañía, 401 de ML [#529 #543]
-- **#529 Descuento del vendedor:** una **oferta de precio** de ML (`/discounts` tipo `discount`) ya viene dentro del precio unitario; el importador la volvía a restar. Ej. Kindon: precio ML 54.312,50 (lista 55.000 − oferta 687,50) entraba como 53.625 y la venta quedaba 689,56 por debajo de lo cobrado. Ahora sólo se resta lo que no está en el precio (p. ej. el cupón financiado por el vendedor), y el importe a controlar/facturar usa el mismo valor.
+- **Descuento del vendedor:** una **oferta de precio** de ML (`/discounts` tipo `discount`) ya viene dentro del precio unitario; el importador la volvía a restar. Ej.: un producto con precio de lista 1.000 y oferta de 100 se vende a 900, pero entraba a 800 y la venta quedaba por debajo de lo cobrado. Ahora sólo se resta lo que no está en el precio (p. ej. el cupón financiado por el vendedor), y el importe a controlar/facturar usa el mismo valor.
 - **#529** El descuento del vendedor, que es de la **orden**, se **prorratea** entre sus ítems (antes se restaba entero en cada línea).
 - **#529** Una venta ya **confirmada** no recibe un descuento del vendedor nuevo al re-sincronizar: sus líneas no se reescriben, y cambiarlo dejaba el control de importe desalineado.
 - **#543 Multicompañía:** al importar precios de ML (y al publicarlos con «impuestos excluidos») se usa sólo el IVA de la compañía de la configuración. Un producto con el IVA de dos compañías dividía por 1,42 en vez de 1,21.
@@ -1198,7 +1198,7 @@ ciclo). Se agrega un `_logger.warning` de truncamiento.
 **Cambios:**
 
 1. En el **pedido de venta** (sale.order) ahora se puede **buscar y filtrar** por datos del comprador y del destinatario de MercadoLibre:
-   - **Nickname** e **ID** del comprador ML (ej. "VIEIROBRIAN20210623234209" / "780371376").
+   - **Nickname** e **ID** del comprador ML.
    - **Provincia**, **Localidad**, **Barrio** y **Código Postal** del receiver del envío.
    Aparecen en el buscador (filtros) y en la pestaña MercadoLibre del formulario del pedido.
 2. El objeto **Envío** (mercadolibre.shipment) ahora guarda además el **Barrio** y el **Municipio** del destinatario, parseados de la dirección que envía MercadoLibre.
