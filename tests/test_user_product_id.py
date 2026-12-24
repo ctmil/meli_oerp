@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tests de _fetch_meli_user_product_id (backport 26.x -> 13.0, Lenceria 131).
+"""Tests de _fetch_meli_user_product_id (backport 26.x -> 13.0, client-rbkxx 131).
 
 Se ejecutan SIN Odoo: el metodo es una funcion pura sobre el json del item.
     python3 tests/test_user_product_id.py
@@ -34,8 +34,8 @@ CASOS = [
     # varios upid distintos, la respuesta correcta es None.
     ("dos upid y sin item upid -> None (regresion #425)", {"variations": [
         {"id": "1", "user_product_id": "MLAU_A"}, {"id": "2", "user_product_id": "MLAU_B"}]}, None, None, True),
-    # El caso de Lenceria hoy: publicaciones viejas, sin user_product_id en ninguna variacion.
-    ("variaciones sin upid (el caso de Lenceria hoy)", {"variations": [{"id": "1"}, {"id": "2"}]}, None, None, True),
+    # El caso de client-rbkxx hoy: publicaciones viejas, sin user_product_id en ninguna variacion.
+    ("variaciones sin upid (el caso de client-rbkxx hoy)", {"variations": [{"id": "1"}, {"id": "2"}]}, None, None, True),
     # Regresion del TypeError que tiene 16.0: el isinstance() protegia solo el .get()
     # y dos lineas mas abajo se hacia var["id"] sin proteger.
     ("variacion que no es dict no rompe", {"variations": [

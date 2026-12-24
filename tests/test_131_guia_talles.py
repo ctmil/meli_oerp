@@ -3,7 +3,7 @@
 
 Se ejecutan SIN Odoo (harness: los metodos se extraen de models/ y corren sobre registros falsos):
     python3 tests/test_131_guia_talles.py
-Datos: guias reales de Lenceria Divina leidas de ML el 21-oct-2026 (9172274 Ana Grant, 2309930 deville).
+Datos: guias reales de client-rbkxx leidas de ML el 21-oct-2026 (9172274 Ana Grant, 2309930 deville).
 """
 import os, re, sys, json, logging, types
 try:

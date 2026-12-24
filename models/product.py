@@ -1546,7 +1546,7 @@ class product_product(models.Model):
 
 
     def _fetch_meli_user_product_id( self, meli_id=None, meli_id_variation=None, meli=False, config=False, item_json=None ):
-        """Backport de 16.0 (26.x) para Lenceria 131: resuelve el user_product_id de
+        """Backport de 16.0 (26.x) para client-rbkxx 131: resuelve el user_product_id de
         una publicacion o de su variacion. ML lo exige desde el cambio de dic-2025,
         cuando las publicaciones pasaron a ser variantes."""
         upid = None

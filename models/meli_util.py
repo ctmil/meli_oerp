@@ -190,7 +190,7 @@ class MeliApi( meli.RestClientApi ):
         return self
 
     # ---------------------------------------------------------------------
-    # user-products (backport de 16.0 para Lenceria 131)
+    # user-products (backport de 16.0 para client-rbkxx 131)
     # ML exige el header x-version para escribir el stock de un user-product
     # (optimistic locking). El SDK de 13.0 no expone los headers de la
     # respuesta, asi que estos dos metodos usan requests directo. NO se toca
