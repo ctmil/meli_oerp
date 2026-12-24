@@ -60,3 +60,12 @@ target/
 # bytecode tambien dentro de .roots (la negacion de arriba lo re-incluia)
 .roots/**/__pycache__/
 .roots/**/*.py[cod]
+
+# El proceso interno de .roots queda en la copia local y en el repo privado: no se publica.
+.roots/tasks/
+.roots/debug/
+.roots/design/
+.roots/state/
+.roots/workbench/
+.roots/journal/*
+!.roots/journal/changelog.md

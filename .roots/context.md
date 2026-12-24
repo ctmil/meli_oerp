@@ -19,8 +19,8 @@
 | Versión | Estado | Clientes |
 |---------|--------|---------|
 | 26.29 | Actual | (cross-client) |
-| 16.0.26.25 | Producción | shoppy |
-| 19.0.26.22 | Producción | tecnolosys, múltiples LATAM |
+| 16.0.26.25 | Producción | client-txt2v |
+| 19.0.26.22 | Producción | client-5r568, múltiples LATAM |
 
 ## Estado Actual
 

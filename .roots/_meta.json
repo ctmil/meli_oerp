@@ -6,8 +6,8 @@
   "created_at": "2026-05-02T00:00:00-03:00",
   "description": "Módulo core de integración Odoo ↔ MercadoLibre. .roots/ consolidado desde todos los branches cliente.",
   "sources": [
-    "16.0.shoppy",
-    "19.0.tecnolosys"
+    "16.0.client-txt2v",
+    "19.0.client-5r568"
   ],
   "versions_covered": [
     "16.0",

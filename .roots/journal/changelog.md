@@ -754,10 +754,6 @@ Mercado Libre marca las ventas sin envío («acordar la entrega» con el comprad
 - 267 = release flota: 265 #525 + 266 #539 + 267 #526. Sin cambios funcionales nuevos en este módulo en este build (acompaña).
 - Build único 26.267 en 16/17/18/19 para meli_oerp, meli_oerp_multiple, meli_oerp_stock, meli_oerp_accounting y meli_oerp_autofacturacion.
 
-## 16.0.26.265 — 22-oct-2026 · integración del pase de ROEN [#525]
-- incluye #611 (diagnóstico de stock no reactiva sin stock publicable; REACTIVADA sólo verificada, ex 26.257) y #615 (enlace del reclamo a la mediación, ex 26.259).
-- Build único 26.265 en 16/17/18/19 para meli_oerp, meli_oerp_multiple, meli_oerp_stock y meli_oerp_accounting.
-
 ## 16.0.26.257 — 21-oct-2026 · el diagnóstico de stock ya no «reactiva» lo que no puede publicar [#611]
 - **#611** El control automático **Meli Stock Diagnostic** ya no intenta reactivar una publicación pausada cuando la existencia que ve está en ubicaciones de las que esa publicación **no publica** (p.ej. sólo en Full): calcula la cantidad con la misma regla que el envío de stock.
 - Sólo anota **«REACTIVADA»** si Mercado Libre la muestra activa después; si sigue pausada lo dice (**«NO QUEDÓ ACTIVA»**, con el motivo que informa ML).
@@ -805,26 +801,11 @@ Mercado Libre marca las ventas sin envío («acordar la entrega» con el comprad
 - El parámetro `meli_oerp.cancel_return_reasons` (26.221) sigue decidiendo qué motivos devuelven stock; el pack dividido entregado ya no llega a ese paso.
 - Build único 26.222 en 16/17/18/19.
 
-## 16.0.26.221 — 13-oct-2026 · cancelaciones de ML: qué motivos devuelven el stock solos
-- **Nuevo parámetro del sistema `meli_oerp.cancel_return_reasons`** (Ajustes › Técnico › Parámetros del sistema):
-  motivos de cancelación de MercadoLibre (`cancel_detail.code`, separados por coma) con los que la mercadería ya
-  entregada se **devuelve automáticamente**. Por defecto **`buyer_cancel_express,fraud`**. `*` = todos los motivos
-  (el comportamiento anterior).
-- Con cualquier otro motivo (p. ej. `pack_splitted`, `shipment_not_delivered`, `mediations`, o sin motivo) la venta
-  se cancela igual que antes, pero **no se crea la devolución**: queda marcada «ML Cancelada sin devolución de
-  stock», con un aviso en el chatter, y se lista con el filtro **«ML: cancelada sin devolución de stock»** de Ventas.
-- Aplica a todas las cancelaciones automáticas de ML (barrido de estados, importación) y a los dos modos de
-  cancelación (`legacy` / `por_estado_ml`). Pedido de The 3 Letters (#638).
-- Sigue acompañando a meli_oerp_multiple 26.221 (sello de stock). Build único 26.221 en 16/17/18/19.
-
 ## 16.0.26.221 — 12-oct-2026 · build de flota (sin cambios funcionales en este módulo)
 - Acompaña a meli_oerp_multiple 26.221: el sello de stock ya no deja abortada la operación que lo llama (validar devoluciones, botones y crons de otros módulos). Build único 26.221 en 16/17/18/19.
 
 ## 16.0.26.220 — 12-oct-2026 · build de flota (sin cambios funcionales en este módulo)
 - Acompaña a meli_oerp_multiple 19.0.26.220: el ajuste de redondeo del total usaba `tax_id` en Odoo 19 (`tax_ids`) y fallaba en silencio. Build único 26.220 en 16/17/18/19.
-
-## 16.0.26.219 — 10-oct-2026 · build de flota (sin cambios funcionales en este módulo)
-- Acompaña a meli_oerp_accounting 26.219 (#361 Score): no se concilia una factura global desde la notificación de una venta. Build único 26.219 en 16/17/18/19.
 
 ## 16.0.26.218 — 10-oct-2026 · ventas de MercadoLibre: cancelaciones, estado de envío, línea de envío e IVA (#638 #618 #620 #486)
 - **#638** El re-chequeo de estado de órdenes recorre de forma rotativa todas las ventas abiertas (no sólo las últimas): una venta cancelada en ML se cancela en Odoo y, si ya tenía la salida de stock hecha, se genera su devolución.
@@ -832,26 +813,6 @@ Mercado Libre marca las ventas sin envío («acordar la entrega» con el comprad
 - **#620** La línea de envío de la venta refleja lo que **paga el comprador** según ML: si el flete lo cubre el vendedor (envío gratis/subsidiado, `cost_details`), la línea queda en 0 y no se suma al total.
 - **#486** La importación de órdenes toma el precio de ML siempre como IVA incluido, sin depender del flag de publicación.
 - Sin migración de datos nueva. Build 26.218 en 16/17/18/19 (paralelo a 26.217; al integrarse ambos en la rama de la serie se renumera).
-## Versión 16.0.26.217 — La venta ya no se llena de mensajes «Línea adicional» [#462 Olpa]
-10 oct 2026
-
-**Cambios:**
-
-1. **El problema:** en algunas ventas Full el historial sumaba un mensaje *«Línea adicional con [MEL Distribution]»*
-   (o del envío Flex) en cada actualización desde Mercado Libre: cientos por venta. El conector ponía el envío en 0
-   (porque la venta superaba lo cobrado) y en la pasada siguiente lo volvía a poner, y cada vez borraba y recreaba la línea.
-2. **La solución:** el precio del envío sólo se repone si producto + envío no supera lo cobrado. La venta queda
-   estable igual a lo cobrado y no se recrea la línea.
-
-Además: `.gitignore` deja afuera el bytecode también dentro de `.roots/`. Build único de flota 26.217.
-
----
-
-## 16.0.26.216 — 10-oct-2026 · build de flota (sin cambios funcionales en este módulo)
-- Acompaña a meli_oerp_accounting 26.216 (#462 Olpa): los «Grupos de pago» de las ventas de MercadoLibre se confirman también con módulos cuyo botón Confirmar es `action_post` (p. ej. `account_payment_group_pro`). Integra además 26.214 (#486) y 26.215 (#661/542). Build único de flota 26.216 en 16/17/18/19.
-
----
-
 ## 16.0.26.215 — 10-oct-2026 · seguridad (#661, caso 542): sin dependencias externas desde git
 - `requirements.txt` ya no instala el SDK de Mercado Libre desde `git+https://github.com/ctmil/python-sdk-2025.git` (no estaba fijado a una versión). El módulo habla con la API de ML con `requests` directo (`MeliApiNoSDK`), como ya hacía cuando el SDK no estaba instalado.
 - Se elimina la carpeta `melisdk/` (SDK viejo 1.0.0 vendorizado, sin uso: todos sus imports estaban comentados).
@@ -901,21 +862,6 @@ Además: `.gitignore` deja afuera el bytecode también dentro de `.roots/`. Buil
   impuestos de venta no incluidos del producto: el total de la venta en Odoo es lo cobrado en ML.
 - **Sin cambios** en la publicación de precios, ni para quien tiene *impuestos excluidos* o impuestos
   con precio incluido.
-## 16.0.26.171 — 1-oct-2026 · casos especiales de confirmación y cancelación [Tus Refacciones 431]
-- **"Venta sin existencia al confirmar = Confirmar siempre" ahora también funciona con la ruta "Obtener bajo
-  pedido (MTO)" estándar de Odoo** (antes sólo con la variante "Tomar del stock, si no disponible, ordenar"). La
-  venta se confirma y la salida queda en espera aunque la compra no se pueda generar.
-- **Nueva opción "Cancelaciones automáticas desde"** (cuenta de MercadoLibre y compañía): lo que MercadoLibre
-  canceló antes de esa fecha no se procesa solo — queda marcado ("ML Cancelación retenida") y en el filtro
-  *MercadoLibre Cancelaciones retenidas (anteriores al corte)* para revisarlo a mano, o procesarlo con la acción
-  *MercadoLibre: procesar cancelación ignorando la fecha de corte*. Vacía = como hasta ahora.
-- **Envíos FULL:** al cancelarse, ya no se crea una devolución al almacén propio (el stock lo maneja
-  MercadoLibre).
-- **Pack dividido por MercadoLibre (pack_splitted):** no se crea devolución ni nota de crédito; si la venta ya
-  tenía la salida hecha o una factura publicada, queda abierta con un aviso para revisar la venta gemela.
-- El aviso *"Monto correcto, listo para confirmar venta."* se publica una sola vez por venta.
-
----
 ## 16.0.26.159 — 29-sep-2026 · build de flota
 - Sin cambios de código en esta serie: el número se alinea con 18.0.26.159 (#504/#520, descuento de vendedor y
   envío decididos juntos — la opción de tope existe sólo en 18.0).
@@ -926,11 +872,6 @@ Además: `.gitignore` deja afuera el bytecode también dentro de `.roots/`. Buil
   descuento de vendedor con cuentas de conexión — la opción existe sólo en 18.0).
 
 ---
-## 16.0.26.138 — 24-sep-2026 · build de flota: alineación local↔origin
-- Integra en la rama de deploy lo que estaba sólo en local: video_id vacío (26.127), guard de devoluciones
-  `scrapped`/`scrap_id` resuelto contra `_fields` (26.129), y el **revert de #603** (26.135: la guarda del pack producía precios negativos en Shoppy — es lo que corre en su producción).
-- Sin cambios de datos ni vistas: el salto de build es para que las cuatro series designen el mismo release.
-
 ## Versión 16.0.26.134 — Los reclamos de MercadoLibre vuelven a verse en Odoo, y el link de mensajes lleva al país de la cuenta
 23 sep 2026
 
@@ -1128,18 +1069,6 @@ Requiere actualizar el módulo (`-u meli_oerp`).
 
 ---
 
-## Versión 16.0.26.95 — El diagnóstico de stock ya no puede decir "todo bien" cuando no revisó nada [#535 Score]
-19 ago 2026
-
-**Cambios:**
-
-1. **Cuando MercadoLibre rechaza una consulta, ahora se ve.** El diagnóstico de stock le pregunta a MercadoLibre por cada publicación sospechosa. Si ML respondía con un rechazo (por ejemplo *403: la publicación pertenece a otro vendedor*), esa respuesta **se leía como si fuera una publicación normal sin nada para corregir** y quedaba anotada como *"sin acción"*. Con varias cuentas de ML en la misma base eso significaba que **todas** las publicaciones de una cuenta podían ser rechazadas y la revisión terminaba informando **cero problemas**. Ahora cada rechazo se cuenta, se registra con su motivo y aparece en el resumen del historial de la cuenta.
-2. **Una revisión que no revisó nada deja de figurar como exitosa.** El resultado del diagnóstico ahora informa cuántas publicaciones se consultaron de verdad, cuántas rechazó MercadoLibre y con qué código, para que la página de **CRONs** de la cuenta pueda mostrarla como *advertencia* con el motivo escrito, en lugar de un tilde verde con 0 ítems procesados. *(La corrección que usa este dato para marcar la ejecución viaja en el módulo `meli_oerp_multiple`.)*
-
-*Medido en un cliente MX con dos cuentas de ML en la misma base: 134 publicaciones de la segunda cuenta se consultaban con el token de la primera y devolvían 403; el proceso terminaba en verde con 0 ítems procesados, así que el problema estuvo semanas a la vista sin verse.*
-
-Requiere actualizar el módulo (`-u meli_oerp`).
-
 ## Versión 16.0.26.93 — La protección de ventas ya facturadas ahora se cumple de verdad
 10 ago 2026
 
@@ -1226,10 +1155,6 @@ Requiere actualizar el módulo (`-u meli_oerp`).
 
 Requiere actualizar el módulo (`-u meli_oerp`).
 
-## Versión 16.0.26.87 — El costo de envío ya no se pierde de la orden [Elvimarta #508]
-27 jul 2026
-
-**Cambios:** al recalcular el flete, el conector reescribía la línea de envío con el mecanismo de Odoo, que primero **borra** la línea y recién después la vuelve a crear. Si en ese momento la venta no tenía transportista asignado, o la recreación fallaba (compañía incompatible, orden ya facturada, impuestos), el borrado quedaba hecho y la venta se quedaba **sin flete y sin transportista**: el costo de envío no llegaba nunca a la factura, y el error se descartaba en silencio. Ahora, sin transportista válido no se toca la línea (solo se actualiza su precio) y la reescritura va dentro de un punto de guardado, de modo que si algo falla se deshace el borrado y la línea original sobrevive; los fallos quedan registrados en el log con la venta involucrada. *Detectado en un cliente AR: 47 órdenes sin flete en 7 semanas, 20 de ellas facturadas por debajo de lo cobrado al comprador.*
 ## Versión 16.0.26.86 — Se elimina la foto fantasma que se agregaba en cada publicación
 23 jul 2026
 
@@ -1237,42 +1162,6 @@ Requiere actualizar el módulo (`-u meli_oerp`).
 
 1. Se corrige un problema por el cual el conector agregaba una **imagen extra inválida** en cada publicación de MercadoLibre (una segunda foto "basura"), lo que en algunos casos impedía activar la publicación. Ahora la imagen de logo sólo se agrega si realmente está configurada.
 
-## Versión 16.0.26.85 — Aviso de mensajes del comprador sin leer en las órdenes de ML [#499 Deco/KPI]
-22 jul 2026
-
-**Cambios (backport de 19.0):** contador de mensajes del comprador sin responder (post-venta) en las órdenes ML + filtro "Con mensajes del comprador sin leer" + enlace a la conversación en ML + botón "Refrescar mensajes" en la cuenta + proceso automático cada 10 min.
-
-## Versión 16.0.26.84 — "Traer medidas" completa TODAS las variantes, no solo la primera [#424 Deco/KPI]
-21 jul 2026
-
-**Cambios (backport de 19.0):** al traer medidas e impuestos de una publicación (con "Traer medidas" o al importar), los datos ahora se escriben en **todas las variantes** de esa publicación, no solo en la primera.
-
-## Versión 16.0.26.82 — Comprador (nickname/ID) y zona del receiver buscables en el pedido de venta [#404 Deco/KPI]
-19 jul 2026
-
-**Cambios:**
-
-1. En el **pedido de venta** (sale.order) ahora se puede **buscar y filtrar** por datos del comprador y del destinatario de MercadoLibre:
-   - **Nickname** e **ID** del comprador ML.
-   - **Provincia**, **Localidad**, **Barrio** y **Código Postal** del receiver del envío.
-   Aparecen en el buscador (filtros) y en la pestaña MercadoLibre del formulario del pedido.
-2. El objeto **Envío** (mercadolibre.shipment) ahora guarda además el **Barrio** y el **Municipio** del destinatario, parseados de la dirección que envía MercadoLibre.
-
-Feature genérica, promovida desde el cliente Deco/KPI (cuenta 526). Requiere actualizar el módulo (-u meli_oerp).
-## Versión 16.0.26.83 — Savepoints anti-`InFailedSqlTransaction` al importar categorías y productos [#410 SOLSUN]
-20 jul 2026
-
-**Cambios:**
-
-1. La importación de categorías y de productos ya no puede dejar la transacción de base de datos
-   "abortada" cuando falla un paso frágil (carga de atributos de categoría, filtros de búsqueda o
-   asignación de categoría a un ítem): cada paso queda **aislado** con un punto de guardado
-   (savepoint), así un fallo puntual **no interrumpe el resto de la sincronización** con el error en
-   cascada `InFailedSqlTransaction`.
-2. Cierra además la **causa raíz** del error de clave foránea de categoría (`meli_category`) que
-   aparecía al importar (#410): la categoría recién creada ya no se pierde en un rollback silencioso.
-
-## Versión 16.0.26.81 — Dimensiones e impuestos del producto: import + publish [#424/#474 Deco/KPI]
 ## Versión 16.0.26.82 — El diagnóstico de stock reactiva de forma EXPLÍCITA las publicaciones pausadas con stock
 17 jul 2026
 
@@ -1281,39 +1170,6 @@ Feature genérica, promovida desde el cliente Deco/KPI (cuenta 526). Requiere ac
 1. Cuando el diagnóstico de stock (la red de seguridad que corre al terminar el cron de stock) detecta —consultando el estado **en vivo** a MercadoLibre— una publicación **pausada** que **sí tiene stock** en Odoo, ahora la **reactiva de forma explícita** (la pone "activa") además de reenviarle el stock.
 2. Antes se dependía de un estado guardado localmente que a veces quedaba **desactualizado** (Odoo la creía "activa" cuando MercadoLibre ya la había pausado por falta de stock): en ese caso el stock se reenviaba pero la publicación **seguía pausada**. Ahora, al confirmar el estado real contra MercadoLibre, se garantiza que vuelva a quedar activa.
 3. Sigue respetando el **bloqueo manual** de stock (productos marcados como "no actualizar stock" no se tocan) y es **idempotente**: si la publicación ya estaba activa, no genera ningún cambio.
-
-## Versión %s.%s — Dimensiones e impuestos del producto: import + publish [#424/#474 Deco/KPI]
-16 jul 2026
-
-**Cambios (backport de 19.0):**
-
-1. Nuevos campos en el producto (plantilla y variante): **Ancho/Alto/Largo del producto** (número + unidad) e **IVA/Impuesto interno**, que se completan al importar desde la ficha técnica de MercadoLibre.
-2. Al **publicar**, esos mismos datos se envían a MercadoLibre como los atributos correspondientes (WIDTH/HEIGHT/LENGTH, VALUE_ADDED_TAX, IMPORT_DUTY). Enviar los impuestos —obligatorios— evita el error de publicación por atributo faltante.
-
-## Versión 16.0.26.80 — "Traer medidas" ahora avisa qué hizo (antes parecía no hacer nada) [#485 Deco/KPI]
-15 jul 2026
-
-**Cambios:**
-
-1. La acción **"Traer medidas"** (botón del producto y acción masiva desde la vista Lista) ahora **muestra un aviso en pantalla al terminar**, con el resultado: cuántos productos se actualizaron, cuántos se omitieron por no tener publicación vinculada, y cuántos no se pudieron leer de MercadoLibre. Antes terminaba en silencio: el proceso corría varios minutos sobre miles de productos y no informaba nada, así que desde la pantalla era **indistinguible de que no hiciera nada**.
-2. Se corrigió la **acción masiva de la vista Lista**, que además descartaba el resultado: aunque el proceso corriera bien, nunca llegaba ningún aviso al usuario.
-3. Si no hay ninguna cuenta de MercadoLibre conectada, o si ninguno de los productos seleccionados está vinculado a una publicación, ahora lo dice explícitamente en vez de terminar en silencio.
-
-**Nota:** "Traer medidas" trae las medidas **del paquete de envío** (Mercado Envíos: alto/ancho/largo/peso), marca, modelo y género. No trae medidas propias del producto (por ejemplo el ancho y el largo de una cortina).
-
-
-## Versión 16.0.26.73 — Errores de publicación: se muestra el NOMBRE del atributo faltante [#521 Koreautos]
-11 jul 2026
-
-**Cambios:**
-
-1. Cuando MercadoLibre rechaza una publicación por atributos faltantes, el mensaje ahora
-   muestra el **nombre real en español** del atributo además de su código técnico. Antes se
-   veía "atributo obligatorio 'PART_NUMBER'"; ahora "atributo obligatorio Número de pieza
-   [PART_NUMBER]". Si faltan varios (ej. Marca y Tipo de vehículo) se listan todos con su
-   nombre. El nombre sale del catálogo de atributos de MercadoLibre ya importado en el sistema.
-
----
 
 ## Versión 16.0.26.72 — "Sugerir Categoría" mucho más rápido [#532]
 10 jul 2026
@@ -1367,45 +1223,6 @@ Feature genérica, promovida desde el cliente Deco/KPI (cuenta 526). Requiere ac
 3. Se ampliaron los valores por defecto de la ventana (15 días) y del tope por ciclo (500);
    en la práctica se ajustan por configuración según el volumen de cada cuenta.
 
-
-## Versión 16.0.26.69 — "Actualizar Título": empujar solo el título de la publicación a Mercado Libre
-10 jul 2026
-
-**Cambios:**
-
-1. **Nueva opción "Actualizar Título" en el wizard de Publicar.** Al publicar/actualizar productos en
-   Mercado Libre ahora hay una casilla **Actualizar Título** (junto a Actualizar Stock / Actualizar
-   Precio). Marcada, empuja **solo el título** de la/s publicación/es (`PUT /items/{id}` con
-   `{ "title": ... }`), sin re-publicar el producto completo. Disponible en el wizard de producto y
-   en el de plantilla. El título enviado sale del campo **ML Title** (`meli_title`) del producto; si
-   está vacío se usa el nombre del producto.
-2. **Reporte de error en pantalla.** Si Mercado Libre rechaza el cambio de título (p. ej. título
-   > 60 caracteres, publicación con catálogo/moderación o no modificable), el wizard muestra el
-   detalle del error devuelto por ML en un aviso, en lugar de fallar en silencio.
-
-> Motivado por el cliente RPM Motos (#532), que necesitaba actualizar títulos de publicaciones desde
-> Odoo. El título es un dato a nivel item (no por variación): el PUT se hace siempre contra el item padre.
-
-## Versión 16.0.26.68 — La fecha de la orden refleja la fecha real de MercadoLibre + cancelación explícita al re-chequear estado
-9 jul 2026
-
-**Cambios:**
-
-1. **BUG-009 — Fecha de la orden = fecha real de MercadoLibre.** Al crear/actualizar la orden de
-   venta desde una orden de MercadoLibre, la **Fecha de la orden** (`date_order`) ahora toma la
-   fecha de cierre de la operación en ML (o la fecha de creación como respaldo), en lugar del
-   momento en que Odoo importó la orden. Las ventas dejan de "entrar con delay" con una fecha que
-   no coincide con la de MercadoLibre.
-2. **BUG-007 — Cancelación explícita al re-chequear estado.** El re-chequeo puntual de estado de un
-   pedido (`update_order_status`), cuando MercadoLibre reporta la orden como **cancelada**, ahora
-   marca la orden de venta como cancelada y dispara la cancelación con detalle (albaranes/facturas)
-   en lugar de reconfirmarla. Antes reconfirmaba de forma incondicional y las sub-órdenes de un pack
-   podían quedar sin cancelar.
-
-> Corrige una regresión de sincronización: ambos arreglos vivían solo en un cliente (Dannok) y no
-> estaban en el código base; ahora quedan en el source para las 4 versiones (16/17/18/19).
-> (La versión 26.67 fue un arreglo específico de Odoo 18/19 —`action_create_returns_all`— y no
-> aplica a esta versión; por eso 16.0 salta de 26.66 a 26.68.)
 
 ## Versión 16.0.26.66 — Surtido multi-almacén: se captura el depósito de origen de MercadoLibre
 8 jul 2026
@@ -1461,48 +1278,6 @@ Feature genérica, promovida desde el cliente Deco/KPI (cuenta 526). Requiere ac
 1. Se corrigió un error por el cual, en publicaciones con variaciones, el identificador de "producto de
    usuario" (user_product_id) se guardaba con un formato inválido y la actualización de stock por
    user-products no llegaba a intentarse. Ahora se guarda correctamente cuando es inequívoco.
-
-
-## Versión 16.0.26.60 — backfill "Traer medidas": resolución de cuentas overridable (multi-cuenta real) [#424 Deco/KPI]
-3 jul 2026
-
-**Cambios:**
-
-1. **El relleno de medidas ("Traer medidas") ahora funciona también en instalaciones con varias cuentas de
-   MercadoLibre.** La resolución de "de qué cuenta leer cada publicación" se hizo **extensible**: la versión
-   base sigue funcionando con una cuenta por compañía, y el módulo multi-cuenta (meli_oerp_multiple) la
-   completa para recorrer las cuentas reales. Sin este cambio, en instalaciones multi-cuenta el relleno no
-   encontraba credenciales y no completaba nada.
-
-
-## Versión 16.0.26.59 — fix del backfill "Traer medidas": corrige el error al ejecutarlo y soporta multi-cuenta [#424 Deco/KPI]
-3 jul 2026
-
-**Cambios:**
-
-1. **El botón "Traer medidas" / acción de lista ya no da error y funciona con varias cuentas de MercadoLibre.**
-   La acción de relleno (agregada en 26.58) fallaba al ejecutarse y, en cuentas con varios vendedores de ML
-   en la misma base (p. ej. 3 cuentas), intentaba leer cada publicación con el token de una sola cuenta →
-   error de permisos (403). Ahora cada publicación se lee con el token de **la cuenta que realmente la
-   posee** (se agrupan por cuenta para no repetir conexiones), y se completa correctamente. Sin cambios en
-   el mapeo de campos (que ya estaba OK).
-
-
-## Versión 16.0.26.57 — el IMPORT ML→Odoo trae las medidas del paquete y demás campos de la pestaña "MELI Plantilla" [#424 Deco/KPI]
-3 jul 2026
-
-**Cambios:**
-
-1. **Al importar un producto desde MercadoLibre ya se completan los campos de la pestaña "MercadoLibre / Plantilla".**
-   Antes, al traer un item de ML, la sección **"Dimensiones del paquete (Vendedor – Mercado Envíos)"**
-   (Alto/Ancho/Largo/Peso del paquete) y los campos **Marca**, **Modelo** y **Género** quedaban vacíos —
-   había que cargarlos a mano para poder **re-publicar** (Mercado Envíos exige las medidas del paquete).
-   Ahora el import lee esos datos del propio item de ML y los rellena automáticamente. Si ML no informa un
-   dato, **no se pisa** lo que hayas cargado a mano (es idempotente).
-2. **Nuevo botón "Traer medidas" y acción masiva** para los productos **ya importados** sin estos datos:
-   en la ficha del producto (pestaña MELI Plantilla) y como acción sobre la lista de productos, relee el
-   item de ML de cada producto con publicación y completa los campos faltantes. Procesa de a lotes de forma
-   segura: si un producto falla, el resto continúa.
 
 
 ## Versión 16.0.26.56 — no rotar el token de MercadoLibre en bases de prueba (neutralizadas)
@@ -1655,30 +1430,3 @@ Feature genérica, promovida desde el cliente Deco/KPI (cuenta 526). Requiere ac
 
 ---
 
-## Versión 16.0.26.25
-2026-05-02 · `[16.0.shoppy]`
-
-**Cambios:**
-
-1. **Nombre de venta con info de envío:** El nombre del pedido de venta ahora muestra el número de seguimiento o ID de envío junto al número de orden ML, facilitando la identificación rápida.
-
-2. **Tabla de mapeo de transportistas:** Nueva pantalla en MercadoLibre > Mapeo de Transportistas donde se pueden asignar los métodos de envío de ML a transportistas existentes en Odoo, evitando la creación de duplicados.
-
-3. **Descuentos de cupón aplicados correctamente:** Los cupones y descuentos de MercadoLibre ahora se reflejan como descuento porcentual en las líneas del pedido de venta, asegurando que la factura refleje el monto real pagado por el cliente.
-
-4. **Fechas de envío detalladas:** Se incorporaron las fechas reales de cada etapa del envío (preparación, despacho, entrega, etc.) además de las fechas estimadas, visibles en la ficha del envío.
-
-5. **Etiqueta de envío visible en albarán:** La etiqueta PDF y su vista previa ahora se muestran directamente en el albarán (stock.picking).
-
-6. **Nombre de impresora en configuración:** Se puede indicar el nombre de la impresora destino para etiquetas ZPL en la configuración de la cuenta ML.
-
----
-
-## Versión 19.0.26.22
-2026-04-30 · `[19.0.tecnolosys]`
-
-**Cambios:**
-
-1. **Publicación de productos:** Permalink API ahora incluye access_token para acceso directo desde el backend de Odoo.
-
----

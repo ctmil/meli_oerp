@@ -4,7 +4,7 @@
 
 ---
 
-## PAT-001: Descuentos ML siempre vía `line.discount`, nunca restando del unit_price `[16.0.shoppy]`
+## PAT-001: Descuentos ML siempre vía `line.discount`, nunca restando del unit_price `[16.0.client-txt2v]`
 
 **Aplica a:** Modelos (orders.py)
 **Razón:** Restar el descuento del unit_price y además aplicar line.discount genera doble descuento.
@@ -27,7 +27,7 @@ unit_price = unit_price - (coupon_amount / qty)  # incorrecto si también se usa
 
 ---
 
-## PAT-002: Capturar cupones desde `charges_details`, no desde `order.coupon` `[16.0.shoppy]`
+## PAT-002: Capturar cupones desde `charges_details`, no desde `order.coupon` `[16.0.client-txt2v]`
 
 **Aplica a:** Modelos (orders.py)
 **Razón:** El campo `coupon` en el JSON de la orden ML puede estar ausente. Los cupones siempre llegan en `charges_details` del pago con `type=coupon`.
