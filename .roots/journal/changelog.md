@@ -1,5 +1,10 @@
 # meli_oerp - Changelog
 
+## 18.0.26.747 — 24-dic-2026 · Mercado Libre apagó la consulta de publicaciones en lote (410 Gone)
+- `GET /items?ids=` pasó de un 403 parcial a **410 Gone** con una página HTML. Las publicaciones ya se leían de a una, pero el
+  lote se seguía intentando: un pedido perdido y un aviso en el log cada 20. Ahora el 410 cuenta como apagado y no se insiste por 6 h.
+- Un 502/503 no lo apaga. Sin migración. Tests `meli_26747` (5).
+
 ## 18.0.26.674 — 22-dic-2026 · Cancelaciones de ML: nota de crédito en borrador, saldo de devoluciones anuladas y filtro igual al cartel (pedido de un cliente)
 - **Nota de crédito en borrador sin número:** la venta no abría (el cartel concatenaba su nombre, vacío). Ahora enlaza la nota existente con su
   importe, pide completarla y no crear otra; muestra facturado, regularizado y saldo, y avisa si la factura registra cobros.
