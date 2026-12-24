@@ -228,7 +228,7 @@ Para reglas propias de un cliente sobre los contactos de ML **no** se agrega có
 `mercadolibre.orders.orders_update_order_json` (y `mercadolibre.shipment.partner_delivery_id`) con `depends` de todo el
 suite, se llama a `super()` con el contexto propio (llega a todas las altas/escrituras de `res.partner` del import) y se
 post-procesa después. `data['order_json']` es el JSON efectivamente usado y `order.buyer` está vinculado también en
-órdenes nuevas. Ejemplo: `steeltiger_meli_contacts` (repo ctmil/steeltigers).
+órdenes nuevas.
 
 
 ## MLM: contacto de facturación predeterminado vs. comprador con RFC (26.444)
