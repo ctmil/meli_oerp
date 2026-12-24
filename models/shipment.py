@@ -345,7 +345,7 @@ class mercadolibre_shipment(models.Model):
 		#orders_query = "/orders/search?seller="+company.mercadolibre_seller_id+"&sort=date_desc"
 
 		# https://api.mercadolibre.com/shipment_labels?shipment_ids=20178600648,20182100995&response_type=pdf&access_token=
-		# https://api.mercadolibre.com/shipments/27693158904?access_token=APP_USR-3069131366650174-120509-8746c1a831468e99f84105cd631ff206-246057399
+		# https://api.mercadolibre.com/shipments/27693158904?access_token=<TOKEN>
 
 
 		return {}
