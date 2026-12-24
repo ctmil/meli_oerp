@@ -28,11 +28,11 @@ class TestPackInvoicePartner682(TransactionCase):
             'name': 'Comprador ML 682', 'meli_buyer_id': self.buyer_ml_id})
         # contacto de facturacion creado con el PRIMER pack del comprador
         self.factura = self.Partner.create({
-            'name': 'Comprador ML 682 (factura)', 'type': 'invoice', 'vat': '96314392',
+            'name': 'Comprador ML 682 (factura)', 'type': 'invoice', 'vat': '30111222',
             'meli_order_id': '2000274377563134'})
         self.env['mercadolibre.buyers'].create({
             'buyer_id': self.buyer_ml_id, 'nickname': 'COMPRADORK17',
-            'billing_info_doc_number': '96314392'})
+            'billing_info_doc_number': '30111222'})
 
     def _resolver(self, pack_ref):
         return self.Shipment._meli_pack_invoice_partner(
@@ -45,7 +45,7 @@ class TestPackInvoicePartner682(TransactionCase):
         """El caso del ticket: 2do pack, sin contacto con ese pack_id => el de facturacion por DNI, no el principal."""
         res = self._resolver('2000233773023476')
         self.assertEqual(res, self.factura)
-        self.assertEqual(res.vat, '96314392')
+        self.assertEqual(res.vat, '30111222')
 
     def test_sin_documento_cae_al_principal(self):
         self.env['mercadolibre.buyers'].search([('buyer_id', '=', self.buyer_ml_id)]).billing_info_doc_number = False
@@ -69,7 +69,7 @@ class TestTelefonoMovil682(TransactionCase):
         self.receiver = {
             'receiver_name': 'Receptor 682', 'address_line': 'Calle Falsa 123', 'zip_code': '1414',
             'city': {'name': 'CABA'}, 'country': {'id': 'AR', 'name': 'Argentina'},
-            'receiver_phone': '1157747482',
+            'receiver_phone': '1100002222',
         }
 
     def _delivery(self):
@@ -79,9 +79,9 @@ class TestTelefonoMovil682(TransactionCase):
     def test_contacto_de_entrega_nuevo_lleva_phone_y_mobile(self):
         deliv = self._delivery()
         self.assertTrue(deliv)
-        self.assertEqual(deliv.phone, '1157747482')
+        self.assertEqual(deliv.phone, '1100002222')
         if self.has_mobile:
-            self.assertEqual(deliv.mobile, '1157747482')
+            self.assertEqual(deliv.mobile, '1100002222')
 
     def test_contacto_de_entrega_existente_sin_mobile_lo_completa(self):
         deliv = self.env['res.partner'].create({
@@ -89,9 +89,9 @@ class TestTelefonoMovil682(TransactionCase):
             'street': 'Calle Falsa 123', 'phone': '1100000000'})
         res = self._delivery()
         self.assertEqual(res, deliv)
-        self.assertEqual(deliv.phone, '1157747482')
+        self.assertEqual(deliv.phone, '1100002222')
         if self.has_mobile:
-            self.assertEqual(deliv.mobile, '1157747482')
+            self.assertEqual(deliv.mobile, '1100002222')
 
     def test_no_pisa_mobile_cargado_a_mano(self):
         if not self.has_mobile:
@@ -100,12 +100,12 @@ class TestTelefonoMovil682(TransactionCase):
             'name': 'Receptor 682', 'type': 'delivery', 'parent_id': self.principal.id,
             'street': 'Calle Falsa 123', 'phone': '1100000000', 'mobile': '+54 9 11 2222-3333'})
         self._delivery()
-        self.assertEqual(deliv.phone, '1157747482')
+        self.assertEqual(deliv.phone, '1100002222')
         self.assertEqual(deliv.mobile, '+54 9 11 2222-3333')
 
     def test_helper_valores(self):
         Orders = self.env['mercadolibre.orders']
         self.assertEqual(Orders._meli_phone_mobile_vals(''), {})
-        vals = Orders._meli_phone_mobile_vals('1157747482')
-        self.assertEqual(vals.get('phone'), '1157747482')
+        vals = Orders._meli_phone_mobile_vals('1100002222')
+        self.assertEqual(vals.get('phone'), '1100002222')
         self.assertEqual('mobile' in vals, self.has_mobile)
