@@ -2,6 +2,12 @@
 
 > Historial de correcciones implementadas.
 
+## 26.747 (24-dic-2026) — el 410 Gone de ML no apagaba el multiget
+- **Síntoma:** WARNING «multiget sin lista» y un pedido perdido por cada lote de 20 publicaciones.
+- **Causa:** `_meli_items_is_deprecated` sólo buscaba `ResourceDeprecated`; ML ahora responde 410 con HTML de nginx (str sin SDK, dict
+  con status 410 con SDK).
+- **Fix:** 410 (dict) o título/encabezado «410 Gone» (str) = deprecado. **Prueba:** test_26747_items_get_410, incluye el cliente real sin SDK.
+
 ## 22 dic 2026 — 26.674: venta con nota de crédito en borrador, saldo perdido al anular una devolución y filtro distinto del cartel `[19.0]`
 **Causa:** (1) `', '.join(drafts.mapped('name'))` con `name` vacío (False en 18+, «/» en 16/17); (2) el estado `cancelled` se evaluaba antes
 que el saldo y no contaba como pendiente; (3) el indicador guardado no contaba la venta sin cancelar, el cartel sí; (4) `account.move` y

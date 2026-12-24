@@ -8,6 +8,7 @@ from odoo.tools.translate import _
 import requests
 from requests.adapters import HTTPAdapter
 import json
+import re
 import time as _meli_time
 try:
     from urllib import urlencode
@@ -319,8 +320,18 @@ MELI_ITEMS_RETRY_STATUS = (0, 429, 500, 502, 503, 504)
 _MELI_ITEMS_MULTIGET_STATE = {'off_until': 0.0}
 
 
+# 26.747 — desde el 24-dic-2026 ML contesta 410 Gone con la página HTML de nginx, no un JSON. Sin el SDK
+# llega el HTML crudo (str); con el SDK (hoy apagado), un dict con status 410. Del HTML se mira sólo el título/encabezado:
+# un 502/503, o un id o título de publicación que contenga «410», no apagan el multiget.
+_MELI_HTML_410_RE = re.compile(r'<(title|h1)[^>]*>\s*410\s+gone\s*</', re.I)
+
+
 def _meli_items_is_deprecated(data):
     try:
+        if isinstance(data, dict) and str(data.get('status')) == '410':
+            return True
+        if isinstance(data, str) and _MELI_HTML_410_RE.search(data):
+            return True
         return 'resourcedeprecated' in str(data).lower().replace(' ', '')
     except Exception:
         return False
@@ -403,7 +414,7 @@ def meli_items_get(meli, ids, attributes=None, extra=None, multiget=None, log_ta
         if not isinstance(data, list):
             if _meli_items_is_deprecated(data):
                 if meli_items_multiget_available():
-                    _logger.warning("%s: ML respondio ResourceDeprecated al multiget /items?ids= — se lee de a "
+                    _logger.warning("%s: ML no sirve mas el multiget /items?ids= (ResourceDeprecated / 410 Gone) — se lee de a "
                                     "una publicacion (GET /items/<id>) y no se reintenta multiget por %s h",
                                     log_tag, MELI_ITEMS_MULTIGET_PAUSE // 3600)
                 _MELI_ITEMS_MULTIGET_STATE['off_until'] = _meli_time.time() + MELI_ITEMS_MULTIGET_PAUSE
