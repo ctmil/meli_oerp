@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 20.0.26.759 — 26-dic-2026 · Release de flota 26.759
+- Sin cambios propios en este módulo: acompaña la versión 26.759 del suite (autofacturación: tope de intentos de verificación; varias cuentas: una conexión de otro conector no rompe la consulta).
+
 ## 20.0.26.747 — 24-dic-2026 · Mercado Libre apagó la consulta de publicaciones en lote (410 Gone)
 - `GET /items?ids=` pasó de un 403 parcial a **410 Gone** con una página HTML. Las publicaciones ya se leían de a una, pero el
   lote se seguía intentando: un pedido perdido y un aviso en el log cada 20. Ahora el 410 cuenta como apagado y no se insiste por 6 h.
