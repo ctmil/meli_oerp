@@ -6,6 +6,7 @@ meli_price_error, processing_errors/logs de la notificacion) guardaban el JSON c
 Punto unico de control: se limpia al ESCRIBIR (create/write), no en cada sitio que arma el texto,
 asi cualquier camino nuevo que haga `campo = str(resjson)` queda cubierto.
 """
+import logging
 import re
 
 from odoo import api, models
@@ -27,6 +28,42 @@ def meli_scrub_secrets(value):
         value = _MELI_SCRUB_KV_RE.sub(lambda m: m.group(1) + '***', value)
         return _MELI_SCRUB_TOKEN_RE.sub(lambda m: m.group(1) + '-***', value)
     return value
+
+
+class MeliSecretLogFilter(logging.Filter):
+    """Odoo escribe la consulta que falló con sus valores («bad query: UPDATE mercadolibre_account SET
+    access_token = 'APP_USR-…'»): pasa cuando dos procesos guardan la misma cuenta a la vez. Se tapa el valor;
+    el error queda entero."""
+
+    def filter(self, record):
+        if record.args:
+            args = record.args if isinstance(record.args, tuple) else (record.args,)
+            record.args = tuple(self._scrub(a) for a in args)
+        elif isinstance(record.msg, str):
+            record.msg = meli_scrub_secrets(record.msg)
+        return True
+
+    @staticmethod
+    def _scrub(value):
+        """Texto y bytes se tapan; otro objeto (el error de la base repite el valor) sólo si su texto traía uno."""
+        if isinstance(value, bytes):
+            value = value.decode('utf-8', 'replace')
+        if isinstance(value, str):
+            return meli_scrub_secrets(value)
+        if isinstance(value, BaseException):
+            text = str(value)
+            clean = meli_scrub_secrets(text)
+            return clean if clean != text else value
+        return value
+
+
+def _meli_install_log_filter():
+    sql_logger = logging.getLogger('odoo.sql_db')
+    if not any(isinstance(f, MeliSecretLogFilter) for f in sql_logger.filters):
+        sql_logger.addFilter(MeliSecretLogFilter())
+
+
+_meli_install_log_filter()
 
 
 def _meli_scrub_vals(vals, fnames):
