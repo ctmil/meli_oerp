@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 16.0.26.760 — 27-dic-2026 · Release de flota 26.760
+- El token de Mercado Libre ya no queda escrito en el registro del servidor cuando falla el guardado de una cuenta (la consulta y el error de la base se registran con el valor tapado).
+
 ## 16.0.26.759 — 26-dic-2026 · Release de flota 26.759
 - Sin cambios propios en este módulo: acompaña la versión 26.759 del suite (autofacturación: tope de intentos de verificación; varias cuentas: una conexión de otro conector no rompe la consulta).
 
