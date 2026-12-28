@@ -394,8 +394,8 @@ def _meli_invoice_is_reversed(inv):
 class sale_order_line(models.Model):
     _inherit = "sale.order.line"
 
-    meli_order_item_id = fields.Char('Meli Order Item Id')
-    meli_order_item_variation_id = fields.Char('Meli Order Item Variation Id')
+    meli_order_item_id = fields.Char('Meli Order Item Id', copy=False)
+    meli_order_item_variation_id = fields.Char('Meli Order Item Variation Id', copy=False)
     meli_order_item_iva = fields.Char("Meli Order Item IVA")
 
     # ------------------------------------------------------------------
@@ -633,8 +633,8 @@ class sale_order(models.Model):
             return empty
         return config[fname] or empty
 
-    meli_order_id =  fields.Char(string='Meli Order Id',index=True)
-    meli_orders = fields.Many2many('mercadolibre.orders',string="ML Orders")
+    meli_order_id =  fields.Char(string='Meli Order Id',index=True, copy=False)
+    meli_orders = fields.Many2many('mercadolibre.orders',string="ML Orders", copy=False)
 
     # [caso de un cliente] Aviso "el conector quiso tocar una venta ya facturada" posteado una
     # sola vez por venta: el cron re-procesa la orden cada pocos minutos y sin esto
@@ -1070,8 +1070,8 @@ class sale_order(models.Model):
     meli_currency_id = fields.Char(string='Currency ML')
 #        'buyer': fields.many2one( "mercadolibre.buyers","Buyer"),
 #       'meli_seller': fields.text( string='Seller' ),
-    meli_shipping_id =  fields.Char('Meli Shipping Id')
-    meli_shipment = fields.Many2one('mercadolibre.shipment',string='Meli Shipment Obj', index='btree_not_null')
+    meli_shipping_id =  fields.Char('Meli Shipping Id', copy=False)
+    meli_shipment = fields.Many2one('mercadolibre.shipment',string='Meli Shipment Obj', index='btree_not_null', copy=False)
     meli_shipment_pdf_file = fields.Binary(string='Pdf File',attachment=True, related="meli_shipment.pdf_file",readonly=True)
     meli_shipment_pdf_filename = fields.Char(string='Pdf Filename',related="meli_shipment.pdf_filename",readonly=True)
     # Zona del receiver (comprador) expuesta en la propia orden para buscar/filtrar/agrupar.

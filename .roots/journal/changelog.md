@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 18.0.26.761 (28-dic-2026) — duplicar un pedido de venta
+- Duplicar una venta ya no copia el vínculo con la orden de Mercado Libre (`meli_order_id`, `meli_orders`, envío e ids de ítem de las líneas).
+
 ## 18.0.26.760 — 27-dic-2026 · Release de flota 26.760
 - El token de Mercado Libre ya no queda escrito en el registro del servidor cuando falla el guardado de una cuenta (la consulta y el error de la base se registran con el valor tapado).
 
