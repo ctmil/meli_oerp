@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 18.0.26.764 — 2026-12-29
+- release de flota, sin cambios funcionales en este módulo
+
 ## 18.0.26.763 — 2026-12-29
 - release de flota (acompaña, sin cambios funcionales)
 
