@@ -87,6 +87,7 @@ from . import test_token_en_bad_query
 from . import test_26765_facturada_conserva_contacto
 from . import test_ar_document_20
 from . import test_fiscal_por_venta
+from . import test_receptor_por_venta
 from . import test_latam_document_20
 from . import test_seller_company_country
 from . import test_k13_cupon_pack
