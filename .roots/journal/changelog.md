@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 19.0.26.768 — 2026-12-29
+- release de flota 26.768 (sin cambios propios).
+
 ## 19.0.26.767 — 2026-12-29
 - Una venta sin país en la dirección toma el de la compañía que vende (bases con varias compañías).
 
