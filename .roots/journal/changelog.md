@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 19.0.26.765 — 2026-12-29
+- una venta ya facturada conserva su contacto de facturación al volver a sincronizar. Una factura anulada entera con nota de crédito no cuenta: vale el dato que informe Mercado Libre.
+
 ## 19.0.26.764 — 2026-12-29
 - release de flota, sin cambios funcionales en este módulo
 
