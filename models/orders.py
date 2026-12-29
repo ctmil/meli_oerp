@@ -1257,7 +1257,15 @@ class sale_order(models.Model):
     @api.model
     def _meli_invoice_fully_credited(self, inv):
         """Las notas de credito publicadas de `inv` (las hechas desde la factura, por su total, y las
-        cargadas aparte, por lo que tienen conciliado con ella) cubren su total?"""
+        cargadas aparte, por lo que tienen conciliado con ella) cubren su total?
+
+        La nota que revierte OTRA factura, o hecha desde otra venta, no cuenta: aplicar su saldo a `inv`
+        cancela la deuda, no la factura.
+        """
+        ventas = inv.invoice_line_ids.sale_line_ids.order_id
+        def ajena(nota):
+            de = nota.invoice_line_ids.sale_line_ids.order_id
+            return bool(nota.reversed_entry_id) or bool(de and not de & ventas)
         def notas(moves):
             return moves.filtered(lambda m: m.move_type == 'out_refund' and m.state == 'posted' and m.currency_id == inv.currency_id)
         propias = notas(inv['reversal_move_ids' if 'reversal_move_ids' in inv._fields else 'reversal_move_id'])
@@ -1265,10 +1273,31 @@ class sale_order(models.Model):
         aparte = self.env['account.move']
         for part in inv.line_ids.filtered(lambda l: l.account_id.account_type == 'asset_receivable').matched_credit_ids:
             nota = notas(part.credit_move_id.move_id) - propias
-            if nota:
+            if nota and not ajena(nota):
                 aparte |= nota
                 acreditado += part.debit_amount_currency
         return bool(propias or aparte) and inv.currency_id.compare_amounts(acreditado, inv.amount_total) >= 0
+
+    meli_billing_conflict = fields.Char(string="Documentos de facturación distintos en el paquete", readonly=True, copy=False,
+        help="Las órdenes de este paquete traen documentos de facturación distintos. La venta usa el de la orden de número más bajo.")
+
+    def _meli_check_billing_conflict(self, config=None):
+        """Deja a la vista, una sola vez por cada combinacion, que las ordenes de un pack traen documentos distintos."""
+        self.ensure_one()
+        docs = self.meli_orders._meli_billing_docs()
+        text = len(docs) > 1 and "; ".join("%s: %s" % (doc, ", ".join(oids)) for doc, oids in docs.values()) or False
+        if (self.meli_billing_conflict or False) == text:
+            return
+        self.meli_billing_conflict = text
+        if text:
+            meli_message_post(self, "Las órdenes de este paquete traen documentos de facturación distintos (documento: orden): %s. "
+                              "La venta tiene como contacto de facturación a %s. Revisarlo antes de facturar."
+                              % (text, self.partner_invoice_id.display_name), config=config)
+
+    def _meli_sync_receiver(self):
+        """Receptor que la sincronizacion le puso a la venta. No es partner_invoice_id si alguien lo cambio a
+        mano: devolver ese lo registraria como propio y la proxima actualizacion lo pisaria."""
+        return self[:1].meli_partner_invoice_auto_id or self[:1].partner_invoice_id
 
     def _meli_address_locked(self, fname):
         """True si el contacto `fname` (partner_invoice_id / partner_shipping_id) se fijo a mano,
@@ -6154,6 +6183,32 @@ class mercadolibre_orders(models.Model):
             return self.env['sale.order']
         return self.sale_order | self.env['sale.order'].search([('meli_orders', 'in', self.ids)])
 
+    def _meli_billing_docs(self):
+        """Documentos de facturacion distintos que ML informo para estas ordenes, por numero de orden (no por
+        orden de importacion): {clave: (documento, [ordenes])}. Una orden cancelada solo cuenta si las vigentes
+        no traen ninguno."""
+        known = self.filtered(lambda o: _meli_doc_key(o.billing_doc_number))
+        docs = {}
+        for order in (known.filtered(lambda o: o.status not in ('cancelled', 'invalid')) or known).sorted(
+                lambda o: (len(o.order_id or ''), o.order_id or '', o.id)):
+            docs.setdefault(_meli_doc_key(order.billing_doc_number), (order.billing_doc_number, []))[1].append(order.order_id or '')
+        return docs
+
+    def _meli_billing_contact(self, main=None, company=None, doc_number=None):
+        """Receptor que corresponde a la venta de estas ordenes: el contacto con el documento que ML informo, este
+        en la orden que este. Con documentos distintos, el de la orden de numero mas bajo. Vacio = ninguna lo tiene."""
+        partners = self.env['res.partner'].with_user(1)
+        key = _meli_doc_key(doc_number)
+        if not key:
+            key, (doc_number, _oids) = next(iter(self._meli_billing_docs().items()), ('', ('', [])))
+        if not key:
+            return self.env['res.partner']
+        own = self.sudo().billing_partner_id.sorted('id') | (main or partners).sudo()
+        contact = own.filtered(lambda p: p.active and _meli_doc_key(p._meli_document()) == key)[:1] or partners.search(
+            partners._meli_document_domain(doc_number) + [('type', '=', 'invoice'),
+            ('company_id', 'in', [company.id, False] if company else [False])], order='id', limit=1)
+        return contact.with_env(self.env)
+
     def _meli_store_billing(self, partner, doc_number):
         """Guarda en la orden SU documento y SU contacto de facturacion. El comprador guarda solo los de
         la ultima compra sincronizada. Si ML no informa el dato, queda el que ya tenia."""
@@ -7583,6 +7638,12 @@ class mercadolibre_orders(models.Model):
                             _logger.warning("MELI_DUPLICATE_VAT: no se pudo limpiar VAT del buyer id:%s: %s",
                                             partner_id.id, str(e))
 
+            # ML no trajo el documento esta vez. Rige el que ya tenia ESTA orden; si no lo tenia guardado
+            # (version anterior), el receptor que la sincronizacion le puso a su venta.
+            if order and not partner_invoice_id and not str(_order_doc or '').strip():
+                partner_invoice_id = (order._meli_billing_contact(main=partner_id, company=company)
+                                      or (sorder or order.sale_order or saleorder_obj)._meli_sync_receiver())
+
             # Si no hay VAT en billing_info, usar contacto principal para facturación
             if not partner_invoice_id:
                 partner_invoice_id = partner_id
@@ -7993,9 +8054,16 @@ class mercadolibre_orders(models.Model):
             # propagate partner_invoice_id to the pack SO so meli_create_invoice
             # finds the billing child (with fiscal data) instead of the parent.
             # También si los datos fiscales de ESTA orden son los del principal (_fiscal_on_main).
-            if order and order.sale_order and partner_invoice_id and partner_id and (
+            # El receptor sale de todas las ordenes del pack, no de la ultima importada.
+            _pack_so = order.sale_order
+            if _pack_so and partner_invoice_id and partner_id and not mercadolibre_invoice_partner_id:
+                _pack_contact = (_pack_so.meli_orders | order)._meli_billing_contact(main=original_contact_partner_id, company=company)
+                if _pack_contact:
+                    partner_invoice_id, _fiscal_on_main = _pack_contact, True
+                elif not str(_order_doc or '').strip():
+                    partner_invoice_id = _pack_so._meli_sync_receiver() or partner_invoice_id
+            if _pack_so and partner_invoice_id and partner_id and (
                     partner_invoice_id.id != partner_id.id or _fiscal_on_main):
-                _pack_so = order.sale_order
                 if ((not _pack_so.partner_invoice_id or _pack_so.partner_invoice_id.id != partner_invoice_id.id)
                         and not _pack_so._meli_address_locked('partner_invoice_id')):  # [#caso-K03]
                     try:
@@ -8006,6 +8074,8 @@ class mercadolibre_orders(models.Model):
                     except Exception as _e:
                         _logger.warning("Pack sub-order: no se pudo actualizar partner_invoice_id en SO id:%s: %s",
                                         _pack_so.id, _e)
+            if _pack_so:
+                _pack_so._meli_check_billing_conflict(config=config)
         else:
             #assign mercadolibre.order to sale.order (its only one product)
             sorder.meli_orders = [(6, 0, [order.id])]
