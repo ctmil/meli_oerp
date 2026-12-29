@@ -7,6 +7,20 @@ from .test_26671_cliente_fiscal import _ImportMixin, _billing_cuit_ri, _billing_
 
 
 class _FacturaMixin:
+    def _anular(self, inv):
+        """Nota de credito publicada por el total."""
+        line = inv.invoice_line_ids[:1]
+        nc = self.env['account.move'].create({
+            'move_type': 'out_refund', 'partner_id': inv.partner_id.id, 'journal_id': inv.journal_id.id,
+            'reversed_entry_id': inv.id, 'invoice_line_ids': [(0, 0, {
+                'name': 'Prueba', 'quantity': 1, 'price_unit': line.price_unit, 'account_id': line.account_id.id,
+                'tax_ids': [(5, 0, 0)]})]})
+        self.env.flush_all()
+        self.env.cr.execute("UPDATE account_move SET state='posted' WHERE id=%s", (nc.id,))
+        self.env.cr.execute("UPDATE account_move SET payment_state='reversed' WHERE id=%s", (inv.id,))
+        self.env.invalidate_all()
+        self.assertEqual(nc.amount_total, inv.amount_total)
+
     def _factura(self, so, state='posted'):
         """Factura vinculada a la venta. El estado se fija directo: acá no se prueba la contabilidad."""
         journal = self.env['account.journal'].create({
@@ -68,8 +82,7 @@ class TestFacturadaConservaContacto(_FacturaMixin, _ImportMixin, common.Transact
         """Anulada entera, hay que volver a facturar: vale el dato corregido."""
         so = self._import(OID_1, _billing_cuit_ri())
         inv = self._factura(so)
-        self.env.cr.execute("UPDATE account_move SET payment_state='reversed' WHERE id=%s", (inv.id,))
-        self.env.invalidate_all()
+        self._anular(inv)
         so = self._import(OID_1, _billing_dni_cf())
         self.assertEqual(so.partner_invoice_id.vat, DNI)
 
@@ -90,8 +103,7 @@ class TestFacturadaConservaContacto(_FacturaMixin, _ImportMixin, common.Transact
         inv = self._factura(so)
         so = self._import(OID_1, _billing_dni_cf())
         self.assertEqual(so.partner_invoice_id, otro)
-        self.env.cr.execute("UPDATE account_move SET payment_state='reversed' WHERE id=%s", (inv.id,))
-        self.env.invalidate_all()
+        self._anular(inv)
         so = self._import(OID_1, _billing_dni_cf())
         self.assertEqual(so.partner_invoice_id, otro)
 
@@ -118,6 +130,5 @@ class TestFacturadaSinLocalizacion(_FacturaMixin, _ImportMixin, common.Transacti
         self.assertNotIn('partner_invoice_id', so._meli_merge_ml_addresses({}, invoice_partner=otra))
         vals = so._meli_merge_ml_addresses({'partner_id': cliente.id}, invoice_partner=otra)
         self.assertEqual(vals.get('partner_invoice_id'), ficha.id, 'se re-manda: es compute sobre partner_id')
-        self.env.cr.execute("UPDATE account_move SET payment_state='reversed' WHERE id=%s", (inv.id,))
-        self.env.invalidate_all()
+        self._anular(inv)
         self.assertEqual(so._meli_merge_ml_addresses({}, invoice_partner=otra).get('partner_invoice_id'), otra.id)
