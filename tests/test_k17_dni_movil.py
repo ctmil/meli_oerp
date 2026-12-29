@@ -30,13 +30,12 @@ class TestPackInvoicePartner682(TransactionCase):
         self.factura = self.Partner.create({
             'name': 'Comprador ML 682 (factura)', 'type': 'invoice', 'vat': '30111222',
             'meli_order_id': '2000274377563134'})
-        self.env['mercadolibre.buyers'].create({
-            'buyer_id': self.buyer_ml_id, 'nickname': 'COMPRADORK17',
-            'billing_info_doc_number': '30111222'})
+        self.orden = self.env['mercadolibre.orders'].create({
+            'order_id': '2000099968200001', 'billing_doc_number': '30111222'})
 
     def _resolver(self, pack_ref):
         return self.Shipment._meli_pack_invoice_partner(
-            self.Partner.with_user(1), pack_ref, self.buyer_ml_id, self.principal, self.company)
+            self.Partner.with_user(1), pack_ref, self.orden, self.principal, self.company)
 
     def test_primer_pack_por_pack_id(self):
         self.assertEqual(self._resolver('2000274377563134'), self.factura)
@@ -48,8 +47,17 @@ class TestPackInvoicePartner682(TransactionCase):
         self.assertEqual(res.vat, '30111222')
 
     def test_sin_documento_cae_al_principal(self):
-        self.env['mercadolibre.buyers'].search([('buyer_id', '=', self.buyer_ml_id)]).billing_info_doc_number = False
+        self.orden.billing_doc_number = False
         self.assertEqual(self._resolver('2000233773023476'), self.principal)
+
+    def test_ultima_compra_del_comprador_no_cuenta(self):
+        """El comprador guarda el documento de su ultima compra: no es el de este pack."""
+        otro = self.Partner.create({'name': 'Otro documento', 'type': 'invoice', 'vat': '30999888'})
+        self.env['mercadolibre.buyers'].create({
+            'buyer_id': self.buyer_ml_id, 'nickname': 'COMPRADOR', 'billing_info_doc_number': '30999888'})
+        res = self._resolver('2000233773023476')
+        self.assertEqual(res, self.factura)
+        self.assertNotEqual(res, otro)
 
     def test_no_toma_contacto_de_otra_compania(self):
         otra = self.env['res.company'].create({'name': 'Otra compania 682'})
