@@ -24,7 +24,8 @@ MELI_DOC_KEYS = {
     'BR': {'CNPJ': 'vat', 'CPF': 'BR_CN'},
     'UY': {'RUT': 'vat', 'RUC': 'vat', 'CI': 'UY_CI', 'C.I.': 'UY_CI', 'DNI': 'UY_DNI', 'NIE': 'UY_NIE',
            'PASAPORTE': 'PASSPORT', 'PASSPORT': 'PASSPORT'},
-    'PE': {'RUC': 'vat', 'DNI': 'PE_DNI', 'PASAPORTE': 'PASSPORT', 'PASSPORT': 'PASSPORT'},
+    'PE': {'RUC': 'vat', 'DNI': 'PE_DNI', 'CE': 'PE_IDCR', 'C.E.': 'PE_IDCR',  # CE: como hasta la 19
+           'PASAPORTE': 'PASSPORT', 'PASSPORT': 'PASSPORT'},
     'EC': {'RUC': 'vat', 'CI': 'EC_DNI', 'C.I.': 'EC_DNI', 'CEDULA': 'EC_DNI', 'CÉDULA': 'EC_DNI',
            'PASAPORTE': 'PASSPORT', 'PASSPORT': 'PASSPORT'},
 }

@@ -16,7 +16,8 @@ CASES = {
                           ('CE', '512345', 'CO', False, {'CO_CE': '512345'})]),
     'BR': ('MLB', 'BRL', [('CNPJ', '11222333000181', 'BU', '11222333000181', {}), ('CPF', '52998224725', 'CO', False, {'BR_CN': '52998224725'})]),
     'UY': ('MLU', 'UYU', [('RUT', '211003420017', 'BU', '211003420017', {}), ('CI', '12345672', 'CO', False, {'UY_CI': '12345672'})]),
-    'PE': ('MPE', 'PEN', [('RUC', '20100047218', 'BU', '20100047218', {}), ('DNI', '10117410', 'CO', False, {'PE_DNI': '10117410'})]),
+    'PE': ('MPE', 'PEN', [('RUC', '20100047218', 'BU', '20100047218', {}), ('DNI', '10117410', 'CO', False, {'PE_DNI': '10117410'}),
+                          ('CE', '001234567', 'CO', False, {'PE_IDCR': '001234567'})]),
     'EC': ('MEC', 'USD', [('RUC', '1792060346001', 'BU', '1792060346001', {}), ('CI', '1710034065', 'CO', False, {'EC_DNI': '1710034065'})]),
 }
 
@@ -34,16 +35,21 @@ class _Meli:
         return False
 
 
-@tagged('post_install', '-at_install', 'meli', 'meli_latam_document')
-class TestLatamDocument20(common.TransactionCase):
+def installed_country(env):
+    """País con localización de Odoo 20 instalada, o False."""
+    installed = env['ir.module.module'].search([('name', 'in', ['l10n_%s' % c.lower() for c in CASES]), ('state', '=', 'installed')])
+    if 'l10n_latam_identification_type_id' in env['res.partner']._fields or not installed:
+        return False
+    return installed[0].name[-2:].upper()
 
-    def setUp(self):
-        super().setUp()
+
+class LatamMixin:
+
+    def _setup_latam(self):
         self.Partner = self.env['res.partner']
-        installed = self.env['ir.module.module'].search([('name', 'in', ['l10n_%s' % c.lower() for c in CASES]), ('state', '=', 'installed')])
-        if 'l10n_latam_identification_type_id' in self.Partner._fields or not installed:
+        self.code = installed_country(self.env)
+        if not self.code:
             self.skipTest('sin la localización de Odoo 20 de alguno de estos países')
-        self.code = installed[0].name[-2:].upper()
         self.site, self.currency, self.cases = CASES[self.code]
         self.company = self.env.company
         self.company.country_id = self.env.ref('base.' + self.code.lower())
@@ -54,6 +60,9 @@ class TestLatamDocument20(common.TransactionCase):
             'name': 'Prueba', 'taxes_id': [(5, 0, 0)], 'meli_id': 'MLA900708', 'default_code': 'SKU900708'})
 
     def _import(self, n, case, buyer=None):
+        return self._import_sale(n, case, buyer).partner_invoice_id
+
+    def _import_sale(self, n, case, buyer=None):
         doc_type, number, kind = case[:3]
         oid = 2000000000950000 + n
         oj = _order_json(oid)
@@ -64,6 +73,8 @@ class TestLatamDocument20(common.TransactionCase):
         oj['payments'][0]['id'] = 95000 + n
         business = kind == 'BU'
         billing = dict(_billing_v2(doc_type, number, None, kind, 'Empresa SA' if business else 'Ana', '' if business else 'Prueba'), site_id=self.site)
+        if not number:
+            billing = {'billing_info': {}}
         meli = _Meli([('/orders/billing-info/', billing), ('/orders/%s/' % oid, {}), ('/orders/%s' % oid, oj),
                       ('/items/', {'id': 'MLA900708', 'attributes': []})])
         with patch('odoo.addons.meli_oerp.models.orders.requests.get', side_effect=requests.exceptions.ConnectionError('sin red')):
@@ -73,10 +84,19 @@ class TestLatamDocument20(common.TransactionCase):
         self.env.invalidate_all()
         so = self.env['mercadolibre.orders'].search([('order_id', '=', str(oid))]).sale_order
         self.assertTrue(so)
-        return so.partner_invoice_id
+        return so
 
     def _check(self, partner, case):
         self.assertEqual((partner.vat, partner.additional_identifiers or {}), case[3:])
+        self.assertEqual(partner.country_id, self.company.country_id)
+
+
+@tagged('post_install', '-at_install', 'meli', 'meli_latam_document')
+class TestLatamDocument20(LatamMixin, common.TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        self._setup_latam()
 
     def test_document(self):
         for n, case in enumerate(self.cases):
@@ -125,7 +145,7 @@ class TestLatamDocument20(common.TransactionCase):
             codes = [self._import(70 + n, case).l10n_co_dian_id_code for n, case in enumerate(self.cases)]
             self.assertEqual(codes, ['31', '13', '22'])
         elif self.code == 'PE':
-            self.assertEqual([self._import(70 + n, case).l10n_pe_sunat_id_code for n, case in enumerate(self.cases)], ['6', '1'])
+            self.assertEqual([self._import(70 + n, case).l10n_pe_sunat_id_code for n, case in enumerate(self.cases)], ['6', '1', 'B'])
         elif self.code in ('UY', 'EC'):
             values = [self._import(70 + n, case)._get_preferred_legal_entity_identifier_vals()['value'] for n, case in enumerate(self.cases)]
             self.assertEqual(values, [case[1] for case in self.cases])
