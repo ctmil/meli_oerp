@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 17.0.26.763 — 2026-12-29
+- release de flota (acompaña, sin cambios funcionales)
+
 ## 17.0.26.762 (29-dic-2026) — permisos en consultas directas
 - Release de flota; sin cambios funcionales en este módulo.
 
