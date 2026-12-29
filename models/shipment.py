@@ -1479,31 +1479,33 @@ class mercadolibre_shipment(models.Model):
 
         Sale SIEMPRE de las ordenes del pack; nunca de mercadolibre.buyers, que guarda los datos de la
         ultima compra sincronizada del comprador:
-        1) el contacto que resolvio la importacion de la orden;
+        1) el contacto con el documento que ML informo, este en la orden que este;
         2) el contacto creado para ese pack (meli_order_id == pack_id);
-        3) por el documento de la orden (si no esta guardado, se pide a ML): el principal si es el suyo,
-           o el contacto fiscal (type=invoice) con ese documento.
-        Vacio = todavia no se sabe: la venta se crea cuando se importe la orden.
+        3) el documento de las ordenes que no lo tienen guardado (version anterior), pedido a ML;
+        4) si ML no informo ninguno, el contacto con que se importo la orden.
+        No depende de que orden se este procesando. Vacio = todavia no se sabe: la venta se crea cuando se
+        importe la orden.
         """
-        from .orders import _meli_doc_key
-        for ordi in pack_orders:
-            contact = ordi.billing_partner_id
-            if contact and _meli_doc_key(ordi.billing_doc_number) in ('', _meli_doc_key(contact._meli_document())):
-                return contact.with_env(rp.env)
+        pack_orders = pack_orders.sorted(lambda o: (len(o.order_id or ''), o.order_id or '', o.id))
+        contact = pack_orders._meli_billing_contact( main=partner_id, company=company )
+        if contact:
+            return contact.with_env(rp.env)
         companies = [('company_id','=',company.id)] if company else []
         contact = rp.search([('meli_order_id','=',pack_ref)]+companies, limit=1)
         contact = contact or rp.search([('meli_order_id','=',pack_ref), ('company_id','=',False)], limit=1)
         if contact or not partner_id:
             return contact or partner_id
         doc_number = next((o.billing_doc_number for o in pack_orders if o.billing_doc_number), '')
-        if not doc_number and meli and pack_orders:
-            doc_number = pack_orders[0]._meli_fetch_billing_doc( meli )
+        for ordi in pack_orders.filtered(lambda o: not o.billing_partner_id) if meli and not doc_number else []:
+            doc_number = ordi._meli_fetch_billing_doc( meli )
+            if doc_number:
+                break
         main_doc = partner_id._meli_document()
-        if doc_number and _meli_doc_key(main_doc) != _meli_doc_key(doc_number):
-            contact = rp.search(rp._meli_document_domain(doc_number) + [('type','=','invoice'),
-                ('company_id','in',[company.id, False] if company else [False])], limit=1)
-            return contact or (not main_doc and partner_id) or contact
-        return partner_id if doc_number or not main_doc else contact
+        if doc_number:
+            contact = pack_orders._meli_billing_contact( main=partner_id, company=company, doc_number=doc_number )
+            return contact.with_env(rp.env) or (not main_doc and partner_id) or contact
+        contact = pack_orders.billing_partner_id[:1].with_env(rp.env)
+        return contact or (not main_doc and partner_id) or contact
 
     def _meli_delivery_vals_to_write(self, deliv_id, vals):
         """[#caso-K58] Valores del contacto de ENTREGA que hay que escribir.
@@ -2116,9 +2118,15 @@ class mercadolibre_shipment(models.Model):
                     if not partner_id:
                         partner_id = _rp_su.search([  ('meli_buyer_id','=',ship_fields['receiver_id'] ) ]+company_none_domain, limit=1 )
 
-                    # [#caso-K17] contacto de facturacion del pack: sale de las órdenes del pack, primero la que se procesa
-                    partner_invoice_id = self._meli_pack_invoice_partner( _rp_su, partner_invoice_meli_order_id,
-                        pack_orders, partner_id, company, meli=meli )
+                    # [#caso-K17] contacto de facturacion del pack: sale de todas las órdenes del pack.
+                    # Con la venta ya creada no se le pregunta a ML: rige el dato guardado o el receptor que tiene.
+                    _linked_sales = pack_orders._meli_linked_sales()
+                    if _linked_sales:
+                        partner_invoice_id = (pack_orders._meli_billing_contact( main=partner_id, company=company )
+                                              or _linked_sales._meli_sync_receiver()).with_env( _rp_su.env )
+                    else:
+                        partner_invoice_id = self._meli_pack_invoice_partner( _rp_su, partner_invoice_meli_order_id,
+                            pack_orders, partner_id, company, meli=meli )
 
                     original_contact_partner_id = partner_id
                     partner_shipping_id = None
@@ -2326,6 +2334,7 @@ class mercadolibre_shipment(models.Model):
                         if (sorder_pack.id):
                             shipment.sale_order = sorder_pack
                             sorder_pack.meli_shipment = shipment
+                            sorder_pack._meli_check_billing_conflict( config=config )
 
                             order.sale_order = sorder_pack
                             order.shipping_cost = shipment.shipping_cost

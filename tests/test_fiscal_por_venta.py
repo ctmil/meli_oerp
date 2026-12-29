@@ -511,6 +511,10 @@ class TestFiscalPorVenta(common.TransactionCase):
         # desbloqueada, si toma el dato: control de que la prueba escribe
         so.meli_update_forbidden = False
         self._sync(C)
+        self._es(so.partner_invoice_id, DNI, self.cf, 'B')      # B todavia tiene guardado el DNI
+        self.assertTrue(so.meli_billing_conflict)
+        self._sync(B)
+        self.assertFalse(so.meli_billing_conflict)
         self._es(so.partner_invoice_id, CUIT, self.ri, 'A')
 
     def test_k_pack_bloqueado_solo_envio(self):
