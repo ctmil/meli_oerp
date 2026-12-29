@@ -972,10 +972,10 @@ class mercadolibre_shipment(models.Model):
                 query = """SELECT id
                 FROM   mercadolibre_shipment
                 WHERE
-                shipping_id = '%s'
-                """ % (ship_id)
+                shipping_id = %s
+                """
                 cr = self._cr
-                respquery = cr.execute(query)
+                respquery = cr.execute(query, (str(ship_id),))
                 results = cr.fetchall()
                 shipment_ids = results
                 shipment = False

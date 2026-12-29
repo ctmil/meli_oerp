@@ -1343,10 +1343,10 @@ class mercadolibre_orders(models.Model):
             query = """SELECT id
             FROM   mercadolibre_buyers
             WHERE
-            buyer_id = '%s'
-            """ % (buyer_fields['buyer_id'])
+            buyer_id = %s
+            """
             cr = self._cr
-            respquery = cr.execute(query)
+            respquery = cr.execute(query, (str(buyer_fields['buyer_id']),))
             results = cr.fetchall()
             buyer_ids = results
             #_logger.info("Buyer ids: "+str(buyer_ids))
@@ -2266,11 +2266,11 @@ class mercadolibre_orders(models.Model):
                 query = """SELECT id
                 FROM   mercadolibre_order_items
                 WHERE
-                order_item_id = '%s'
-                AND order_id = %i
-                """ % ( order_item_fields['order_item_id'], order and order.id)
+                order_item_id = %s
+                AND order_id = %s
+                """
                 cr = self._cr
-                respquery = cr.execute(query)
+                respquery = cr.execute(query, (str(order_item_fields['order_item_id']), order and order.id or 0))
                 results = cr.fetchall()
                 order_item_ids = results
 
