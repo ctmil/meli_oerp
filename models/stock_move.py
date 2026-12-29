@@ -29,11 +29,16 @@ class StockMove(models.Model):
         cache_key = f"log_enabled_{company_id}"
 
         if cache_key not in _meli_log_cache:
-            account = self.env['mercadolibre.account'].sudo().search([
-                ('company_id', '=', company_id),
-                ('meli_cron_log_chatter', '=', True)
-            ], limit=1)
-            _meli_log_cache[cache_key] = bool(account)
+            # El modelo es del módulo multicuenta y el campo no existe en esta versión: sin ellos no hay
+            # registro detallado, y el movimiento de stock sigue.
+            Account = self.env.get('mercadolibre.account')
+            if Account is None or 'meli_cron_log_chatter' not in Account._fields:
+                _meli_log_cache[cache_key] = False
+            else:
+                _meli_log_cache[cache_key] = bool(Account.sudo().search([
+                    ('company_id', '=', company_id),
+                    ('meli_cron_log_chatter', '=', True)
+                ], limit=1))
 
         return _meli_log_cache[cache_key]
 
