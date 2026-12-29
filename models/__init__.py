@@ -19,6 +19,7 @@ from . import posting
 from . import product_post
 from . import questions
 from . import claim
+from . import ar_document
 from . import orders
 from . import meli_cancel_stock
 from . import sale_order_invoice_state
