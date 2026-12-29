@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 20.0.26.762 (29-dic-2026) — permisos en consultas directas
+- Release de flota; sin cambios funcionales en este módulo.
+
 ## 20.0.26.761 (28-dic-2026) — duplicar un pedido de venta
 - Duplicar una venta ya no copia el vínculo con la orden de Mercado Libre (`meli_order_id`, `meli_orders`, envío e ids de ítem de las líneas).
 
