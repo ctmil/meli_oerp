@@ -6474,7 +6474,7 @@ class mercadolibre_orders(models.Model):
                     buyer_id.sudo().write( ( buyer_fields ) )
                 #if (len(buyer_ids)>0):
                 #      buyer_id = buyer_ids[0]
-            _ar_doc_key = None
+            _doc_id_key = None
             if (buyer_id):
                 meli_buyer_fields['meli_buyer'] = buyer_id.id
                 if (('doc_type' in Buyer['billing_info']) and ('afip.responsability.type' in self.env)):
@@ -6576,22 +6576,41 @@ class mercadolibre_orders(models.Model):
                     meli_buyer_fields['vat'] = Buyer['billing_info']['doc_number']
 
                 # Argentina en Odoo 20: el documento va en vat (CUIT) o en los identificadores (DNI y otros).
-                # Acá queda en 'vat' como en las demás versiones; se ubica al escribir (_meli_ar_document_vals).
+                # Acá queda en 'vat' como en las demás versiones; se ubica al escribir (_meli_document_vals).
                 if (Buyer['billing_info'].get('doc_type') and company.country_id.code == "AR"
                         and self.env['res.partner']._meli_ar_identifiers_active()):
                     _doc_number = Buyer['billing_info'].get('doc_number')
-                    _ar_doc_key = self.env['res.partner']._meli_ar_document_key(Buyer['billing_info']['doc_type'], _doc_number)
+                    _doc_id_key = self.env['res.partner']._meli_document_key('AR', Buyer['billing_info']['doc_type'], _doc_number)
                     _resp_code = MELI_AR_RESPONSIBILITY.get((Buyer['billing_info'].get('TAXPAYER_TYPE_ID') or '').strip().upper())
                     if _resp_code:
                         _ml_explicit_fiscal_fields.add('l10n_ar_afip_responsibility_type_id')
                     _resp = self.env['l10n_ar.afip.responsibility.type'].search([('code', '=', _resp_code or '5')], limit=1)
                     if _resp:
                         meli_buyer_fields['l10n_ar_afip_responsibility_type_id'] = _resp.id
-                    if _doc_number and _ar_doc_key:
+                    if _doc_number and _doc_id_key:
                         _ml_explicit_fiscal_fields.update(('vat', 'additional_identifiers'))
                         meli_buyer_fields['vat'] = _doc_number
                     elif _doc_number:
                         _logger.warning("Documento de tipo %s sin equivalente en Odoo 20: no se guarda", Buyer['billing_info']['doc_type'])
+
+                # Chile, Colombia y Brasil en Odoo 20: igual que Argentina, sin l10n_latam_identification_type_id.
+                _doc_country = company.country_id.code
+                if (_doc_country in ("CL", "CO", "BR") and Buyer['billing_info'].get('doc_type')
+                        and self.env['res.partner']._meli_identifiers_active(_doc_country)):
+                    _doc_number = str(Buyer['billing_info'].get('doc_number') or '').strip()
+                    _doc_id_key = self.env['res.partner']._meli_document_key(
+                        _doc_country, Buyer['billing_info']['doc_type'], _doc_number)
+                    if _doc_number and _doc_id_key:
+                        _ml_explicit_fiscal_fields.update(('vat', 'additional_identifiers'))
+                        if _doc_id_key == 'vat':
+                            _doc_number = self.env['res.partner']._meli_format_vat(company.country_id, _doc_number)
+                        meli_buyer_fields['vat'] = _doc_number
+                    elif _doc_number:
+                        _logger.warning("Documento de tipo %s sin equivalente en Odoo 20: no se guarda", Buyer['billing_info']['doc_type'])
+                    if _doc_country == "CL" and _doc_number and _doc_id_key == 'vat':
+                        _rut = ''.join(c for c in _doc_number if c.isalnum())[:-1]
+                        # empresa o persona lo decide Odoo 20 (is_company); el SII usa el tipo de contribuyente
+                        meli_buyer_fields['l10n_cl_sii_taxpayer_type'] = "1" if _rut.isdigit() and int(_rut) >= 50000000 else "3"
 
                 #Arg 15.0/17.0 CER BlueOrange Blue Orange
                 if (('doc_type' in Buyer['billing_info']) and ('partner_document_type_id' in self.env['res.partner']._fields) ):
@@ -7011,7 +7030,8 @@ class mercadolibre_orders(models.Model):
                 #   - l10n_latam_identification_type_id (l10n_latam standard)
                 #   - vat (fallback generico)
                 # ============================================================
-                if company.country_id.code == "BR" and 'doc_type' in Buyer['billing_info']:
+                if (company.country_id.code == "BR" and 'doc_type' in Buyer['billing_info']
+                        and not (_doc_id_key and 'cnpj_cpf' not in self.env['res.partner']._fields)):
                     _br_doc_type   = Buyer['billing_info'].get('doc_type', '') or ''
                     _br_doc_number = Buyer['billing_info'].get('doc_number', '') or ''
                     _logger.info("BR_BLOCK: doc_type=%s doc_number=%s", _br_doc_type, _br_doc_number)
@@ -7282,7 +7302,7 @@ class mercadolibre_orders(models.Model):
                                 continue
                             _fiscal_update[k] = v
                         _fiscal_update = _meli_partner_vals_changed(
-                            partner_id, partner_id._meli_ar_document_vals(_fiscal_update, _ar_doc_key))
+                            partner_id, partner_id._meli_document_vals(_fiscal_update, _doc_id_key, company.country_id))
                         if _fiscal_update:
                             try:
                                 partner_id.write(_fiscal_update)
@@ -7417,7 +7437,7 @@ class mercadolibre_orders(models.Model):
                     # Sólo lo que CAMBIA (ver _meli_partner_vals_changed): un write sin cambios
                     # igual bloquea la fila del contacto y choca con otros imports concurrentes.
                     invoice_update = _meli_partner_vals_changed(
-                        partner_invoice_id, partner_invoice_id._meli_ar_document_vals(invoice_update, _ar_doc_key))
+                        partner_invoice_id, partner_invoice_id._meli_document_vals(invoice_update, _doc_id_key, company.country_id))
                     if invoice_update:
                         _logger.info("Actualizando contacto facturación id:%s vat:%s campos:%s",
                                      partner_invoice_id.id, invoice_update.get('vat', '-'), list(invoice_update.keys()))
@@ -7445,7 +7465,7 @@ class mercadolibre_orders(models.Model):
                             })
                             if company and company.id:
                                 billing_child_fields['company_id'] = company.id
-                            billing_child_fields = respartner_obj._meli_ar_document_vals(billing_child_fields, _ar_doc_key)
+                            billing_child_fields = respartner_obj._meli_document_vals(billing_child_fields, _doc_id_key, company.country_id)
                             partner_invoice_id = respartner_obj.create(billing_child_fields)
                             _mx_cfdi_new_partner_ids.add(partner_invoice_id.id)
                             _logger.info("Entidad fiscal creada: %s (VAT: %s) vinculada a buyer: %s",
@@ -7477,10 +7497,10 @@ class mercadolibre_orders(models.Model):
                     _doc_type_field = 'l10n_latam_identification_type_id'
                 if 'l10n_ar_afip_responsibility_type_id' in partner_invoice_id._fields:
                     _saved_afip_resp = partner_invoice_id.l10n_ar_afip_responsibility_type_id
-                if _ar_doc_key:
+                if _doc_id_key:
                     _logger.log(logging.INFO if _saved_vat else logging.WARNING,
-                                "POST-CHECK contacto facturación id:%s - documento:%s codigo ARCA:%s afip_resp:%s",
-                                partner_invoice_id.id, _saved_vat or 'FALTA', partner_invoice_id.l10n_ar_afip_code or '-',
+                                "POST-CHECK contacto facturación id:%s - documento:%s guardado en:%s afip_resp:%s",
+                                partner_invoice_id.id, _saved_vat or 'FALTA', _doc_id_key,
                                 (_saved_afip_resp and _saved_afip_resp.name) or 'FALTA')
                 elif not _saved_vat or not _saved_doc_type:
                     _logger.warning("POST-CHECK contacto facturación id:%s - vat:%s %s:%s afip_resp:%s - DATOS FISCALES INCOMPLETOS",
