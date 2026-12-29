@@ -4750,7 +4750,8 @@ class mercadolibre_orders(models.Model):
                 if (len(country)):
                     country_id = country.id
         if not country_id:
-            company = self.env.user.company_id
+            # la compañía que vende, no la principal del usuario
+            company = self.env['res.company'].browse(self.env.context.get('meli_sale_company_id')) or self.env.user.company_id
             country_id = company.country_id and company.country_id.id
 
         return country_id
@@ -6177,6 +6178,8 @@ class mercadolibre_orders(models.Model):
         context = context or self.env.context
         #_logger.info( "context:" + str(context) )
         company = (config and "company_id" in config._fields and config.company_id) or config or self.env.user.company_id
+        if company and company._name == 'res.company':
+            self = self.with_context(meli_sale_company_id=company.id)
         company_domain = ['|',('company_id','=',False),('company_id','=',company.id)]
         company_only_domain = [('company_id','=',company.id)]
         company_none_domain = [('company_id','=',False)]        
