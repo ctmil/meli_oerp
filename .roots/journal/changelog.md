@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 16.0.26.767 — 2026-12-29
+- Una venta sin país en la dirección toma el de la compañía que vende (bases con varias compañías).
+
 ## 16.0.26.766 — 2026-12-29
 - cada venta factura con sus propios datos fiscales: en un pack se usan los de sus órdenes y no los de la última compra del comprador. Una venta facturada o bloqueada no se modifica al sincronizar; la factura se libera sólo con notas de crédito por el total.
 
