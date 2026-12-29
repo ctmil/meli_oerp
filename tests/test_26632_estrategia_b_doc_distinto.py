@@ -165,7 +165,7 @@ class TestEstrategiaBDocDistinto(common.TransactionCase):
         super().setUp()
         if 'l10n_ar_afip_responsibility_type_id' not in self.env['res.partner']._fields:
             self.skipTest('sin l10n_ar')
-        if 'l10n_latam_identification_type_id' not in self.env['res.partner']._fields:
+        if 'l10n_latam_identification_type_id' not in self.env['res.partner']._fields and not self.env['res.partner']._meli_ar_identifiers_active():
             # el bloque AR de orders.py escribe el documento sólo con l10n_latam_base (Odoo 20 core no lo trae)
             self.skipTest('sin l10n_latam_base')
         if 'mercadolibre_billing_force_on_main' not in self.company._fields:
@@ -195,7 +195,7 @@ class TestEstrategiaBDocDistinto(common.TransactionCase):
     def test_1_cuit_ri_y_despues_dni_cf(self):
         so_a = self._import(OID_A, _billing_cuit_ri())
         fiscal_a = so_a.partner_invoice_id
-        self.assertEqual(_meli_doc_key(fiscal_a.vat), CUIT)
+        self.assertEqual(_meli_doc_key(fiscal_a._meli_document()), CUIT)
         self.assertEqual(fiscal_a.l10n_ar_afip_responsibility_type_id, self.ri)
         nombre_a = fiscal_a.name
 
@@ -204,12 +204,12 @@ class TestEstrategiaBDocDistinto(common.TransactionCase):
         # la 1a venta (Factura A al CUIT) sigue apuntando a un contacto con el CUIT RI
         fiscal_a.invalidate_recordset()
         so_a.invalidate_recordset()
-        self.assertEqual(_meli_doc_key(so_a.partner_invoice_id.vat), CUIT,
-                         "la venta con Factura A paso a mostrar otro documento: %s" % so_a.partner_invoice_id.vat)
+        self.assertEqual(_meli_doc_key(so_a.partner_invoice_id._meli_document()), CUIT,
+                         "la venta con Factura A paso a mostrar otro documento: %s" % so_a.partner_invoice_id._meli_document())
         self.assertEqual(so_a.partner_invoice_id.l10n_ar_afip_responsibility_type_id, self.ri)
         self.assertEqual(so_a.partner_invoice_id.name, nombre_a)
         # la 2a factura va al DNI CF, en OTRO contacto, vinculado al comprador
-        self.assertEqual(_meli_doc_key(fiscal_b.vat), DNI)
+        self.assertEqual(_meli_doc_key(fiscal_b._meli_document()), DNI)
         self.assertEqual(fiscal_b.l10n_ar_afip_responsibility_type_id, self.cf)
         self.assertNotEqual(fiscal_b, so_a.partner_invoice_id)
         principal = self._principal()
@@ -224,7 +224,7 @@ class TestEstrategiaBDocDistinto(common.TransactionCase):
         principal = self._principal()
         self.assertEqual(so_a.partner_invoice_id, principal)
         self.assertEqual(so_b.partner_invoice_id, principal)
-        self.assertEqual(_meli_doc_key(principal.vat), DNI)
+        self.assertEqual(_meli_doc_key(principal._meli_document()), DNI)
         self.assertFalse(self.env['res.partner'].search_count([
             ('meli_buyer_partner_id', '=', principal.id), ('type', '=', 'invoice')]),
             "comprador que factura siempre igual: no tiene que nacer un contacto fiscal aparte")
@@ -233,16 +233,16 @@ class TestEstrategiaBDocDistinto(common.TransactionCase):
         prev = self.env['res.partner'].create({'name': 'Juana Prueba', 'meli_buyer_id': str(BUYER_ID)})
         so = self._import(OID_A, _billing_dni_cf())
         self.assertEqual(so.partner_invoice_id, prev)
-        self.assertEqual(_meli_doc_key(prev.vat), DNI)
+        self.assertEqual(_meli_doc_key(prev._meli_document()), DNI)
 
     def test_4_guarda_principal_sin_documento_con_facturas_posteadas(self):
         prev = self.env['res.partner'].create({'name': 'Juana Prueba', 'meli_buyer_id': str(BUYER_ID)})
         Orders = type(self.env['mercadolibre.orders'])
         with patch.object(Orders, '_meli_partner_has_posted_invoices', lambda rec, p: True, create=True):
             so = self._import(OID_A, _billing_dni_cf())
-        self.assertFalse(prev.vat, "se le escribio documento a un contacto que ya facturo sin documento")
+        self.assertFalse(prev._meli_document(), "se le escribio documento a un contacto que ya facturo sin documento")
         self.assertNotEqual(so.partner_invoice_id, prev)
-        self.assertEqual(_meli_doc_key(so.partner_invoice_id.vat), DNI)
+        self.assertEqual(_meli_doc_key(so.partner_invoice_id._meli_document()), DNI)
 
 
 @tagged('post_install', '-at_install', 'meli', 'meli_26632')
@@ -298,12 +298,12 @@ class TestEstrategiaBDocDistintoGenerico(common.TransactionCase):
 
     def test_g1_otro_documento_no_reescribe_la_venta_anterior(self):
         so_a = self._import(OID_A, CUIT, 'Fiscal Prueba Sociedad')
-        self.assertEqual(_meli_doc_key(so_a.partner_invoice_id.vat), CUIT)
+        self.assertEqual(_meli_doc_key(so_a.partner_invoice_id._meli_document()), CUIT)
         so_b = self._import(OID_B, DNI, 'Juana Prueba Fiscal')
         so_a.invalidate_recordset()
-        self.assertEqual(_meli_doc_key(so_a.partner_invoice_id.vat), CUIT,
-                         "la venta anterior paso a mostrar otro documento: %s" % so_a.partner_invoice_id.vat)
-        self.assertEqual(_meli_doc_key(so_b.partner_invoice_id.vat), DNI)
+        self.assertEqual(_meli_doc_key(so_a.partner_invoice_id._meli_document()), CUIT,
+                         "la venta anterior paso a mostrar otro documento: %s" % so_a.partner_invoice_id._meli_document())
+        self.assertEqual(_meli_doc_key(so_b.partner_invoice_id._meli_document()), DNI)
         self.assertNotEqual(so_a.partner_invoice_id, so_b.partner_invoice_id)
 
     def test_g2_control_mismo_documento(self):
@@ -312,4 +312,4 @@ class TestEstrategiaBDocDistintoGenerico(common.TransactionCase):
         principal = self.env['res.partner'].search([('meli_buyer_id', '=', str(BUYER_ID))], limit=1)
         self.assertEqual(so_a.partner_invoice_id, principal)
         self.assertEqual(so_b.partner_invoice_id, principal)
-        self.assertEqual(_meli_doc_key(principal.vat), DNI)
+        self.assertEqual(_meli_doc_key(principal._meli_document()), DNI)

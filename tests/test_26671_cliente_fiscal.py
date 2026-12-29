@@ -224,7 +224,7 @@ class TestClienteFiscalImport(_ImportMixin, common.TransactionCase):
         super().setUp()
         if 'l10n_ar_afip_responsibility_type_id' not in self.env['res.partner']._fields:
             self.skipTest('sin l10n_ar')
-        if 'l10n_latam_identification_type_id' not in self.env['res.partner']._fields:
+        if 'l10n_latam_identification_type_id' not in self.env['res.partner']._fields and not self.env['res.partner']._meli_ar_identifiers_active():
             self.skipTest('sin l10n_latam_base')
         self.company.country_id = self.env.ref('base.ar')
         Resp = self.env['l10n_ar.afip.responsibility.type']
@@ -244,7 +244,7 @@ class TestClienteFiscalImport(_ImportMixin, common.TransactionCase):
         perfil = self._perfil()
         self.assertEqual(so.partner_id, perfil)
         self.assertNotEqual(so.partner_invoice_id, perfil)
-        self.assertEqual(so.partner_invoice_id.vat, DNI)
+        self.assertEqual(so.partner_invoice_id._meli_document(), DNI)
         self._assert_entrega_del_destinatario(so)
 
     def test_2_consumidor_final_con_opcion(self):
@@ -253,7 +253,7 @@ class TestClienteFiscalImport(_ImportMixin, common.TransactionCase):
         so = self._import(OID_1, _billing_dni_cf())
         fiscal = so.partner_invoice_id
         self.assertEqual(so.partner_id, fiscal, "con la opción el cliente tiene que ser el contacto fiscal")
-        self.assertEqual(fiscal.vat, DNI)
+        self.assertEqual(fiscal._meli_document(), DNI)
         self.assertEqual(fiscal.l10n_ar_afip_responsibility_type_id, self.cf)
         self.assertFalse(fiscal.parent_id)
         self.assertEqual(fiscal.meli_buyer_partner_id, self._perfil(), "el perfil ML tiene que seguir vinculado")
@@ -269,7 +269,7 @@ class TestClienteFiscalImport(_ImportMixin, common.TransactionCase):
         so = self._import(OID_2, _billing_cuit_ri())
         fiscal = so.partner_invoice_id
         self.assertEqual(so.partner_id, fiscal)
-        self.assertEqual(fiscal.vat, CUIT)
+        self.assertEqual(fiscal._meli_document(), CUIT)
         self.assertEqual(fiscal.l10n_ar_afip_responsibility_type_id, self.ri)
         self.assertNotEqual(so.partner_shipping_id.name, fiscal.name, "la entrega va a otra persona")
         self._assert_entrega_del_destinatario(so)

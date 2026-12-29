@@ -31,6 +31,7 @@ from .meli_oerp_config import *
 from . import cancel_decision as _meli_cd
 from .receiver_cost import shipping_missing_in_paid as _meli_shipping_missing_in_paid_pure
 from . import address_lock as _meli_addr
+from .ar_document import MELI_AR_RESPONSIBILITY
 from time import monotonic as _mono
 from .import_lock import meli_import_guard as _meli_import_guard
 from .gtin import meli_item_gtins
@@ -1243,14 +1244,32 @@ class sale_order(models.Model):
         return orders
 
     def _meli_invoice_contact_fixed(self):
-        """True si la venta ya tiene una factura publicada: su contacto de facturacion no cambia.
+        """True si la venta tiene una factura publicada que no fue revertida entera: su contacto de
+        facturacion no cambia.
 
-        Una factura anulada entera con nota de credito no cuenta: hay que volver a facturar, y vale
-        el dato que informe ML.
+        Revertida entera = las notas de credito publicadas cubren el total de la factura. No alcanza
+        payment_state 'reversed': Odoo tambien lo pone con una nota parcial mas un asiento de ajuste.
         """
         self.ensure_one()
-        return bool(self.partner_invoice_id and self.sudo().invoice_ids.filtered(
-            lambda m: m.move_type == 'out_invoice' and m.state == 'posted' and m.payment_state != 'reversed'))
+        return bool(self.partner_invoice_id and any(
+            not self._meli_invoice_fully_credited(inv) for inv in self.sudo().invoice_ids
+            if inv.move_type == 'out_invoice' and inv.state == 'posted'))
+
+    @api.model
+    def _meli_invoice_fully_credited(self, inv):
+        """Las notas de credito publicadas de `inv` (las hechas desde la factura, por su total, y las
+        cargadas aparte, por lo que tienen conciliado con ella) cubren su total?"""
+        def notas(moves):
+            return moves.filtered(lambda m: m.move_type == 'out_refund' and m.state == 'posted' and m.currency_id == inv.currency_id)
+        propias = notas(inv['reversal_move_ids' if 'reversal_move_ids' in inv._fields else 'reversal_move_id'])
+        acreditado = sum(propias.mapped('amount_total'))
+        aparte = self.env['account.move']
+        for part in inv.line_ids.filtered(lambda l: l.account_id.account_type == 'asset_receivable').matched_credit_ids:
+            nota = notas(part.credit_move_id.move_id) - propias
+            if nota:
+                aparte |= nota
+                acreditado += part.debit_amount_currency
+        return bool(propias or aparte) and inv.currency_id.compare_amounts(acreditado, inv.amount_total) >= 0
 
     def _meli_address_locked(self, fname):
         """True si el contacto `fname` (partner_invoice_id / partner_shipping_id) se fijo a mano,
@@ -1303,6 +1322,10 @@ class sale_order(models.Model):
                 # partner_invoice_id / partner_shipping_id son compute sobre partner_id: si la
                 # sincronizacion escribe partner_id, se re-manda el valor actual para que no se recalcule.
                 vals[fname] = cur.id
+        if order and order._meli_invoice_contact_fixed():
+            # ya facturada: tampoco cambian el cliente ni la posicion fiscal (compute sobre las direcciones)
+            vals.pop('partner_id', None)
+            vals['fiscal_position_id'] = order.fiscal_position_id.id
         return vals
 
     def _prepare_confirmation_values(self):
@@ -6067,18 +6090,22 @@ class mercadolibre_orders(models.Model):
         if not partner or not company or (company.country_id.code or '') != 'AR':
             return False
         Partner = self.env['res.partner']
+        _by_identifiers = Partner._meli_ar_identifiers_active()  # Odoo 20
         if ('l10n_ar_afip_responsibility_type_id' not in Partner._fields
-                or 'l10n_latam_identification_type_id' not in Partner._fields):
+                or ('l10n_latam_identification_type_id' not in Partner._fields and not _by_identifiers)):
             return False
         target = partner.commercial_partner_id or partner
-        if target.l10n_ar_afip_responsibility_type_id or (target.vat or '').strip():
+        if target.l10n_ar_afip_responsibility_type_id or target._meli_document().strip():
             return False
         res_cf = self.env.ref('l10n_ar.res_CF', raise_if_not_found=False)
         it_sigd = self.env.ref('l10n_ar.it_Sigd', raise_if_not_found=False)
         vals = {}
         if res_cf:
             vals['l10n_ar_afip_responsibility_type_id'] = res_cf.id
-        if it_sigd and target.l10n_latam_identification_type_id != it_sigd:
+        if _by_identifiers:
+            if not target.additional_identifiers:
+                vals['additional_identifiers'] = {'AR_SIGD': '0'}
+        elif it_sigd and target.l10n_latam_identification_type_id != it_sigd:
             vals['l10n_latam_identification_type_id'] = it_sigd.id
         if not vals:
             return False
@@ -6091,9 +6118,39 @@ class mercadolibre_orders(models.Model):
             _logger.warning("MELI_AR_CF_SIN_DOC: no se pudo marcar CF al contacto id:%s: %s", target.id, e)
             return False
 
+    def _meli_linked_sales(self):
+        """Ventas de estas ordenes. No se buscan por meli_order_id: en un pack guarda «101,102»."""
+        if not self:
+            return self.env['sale.order']
+        return self.sale_order | self.env['sale.order'].search([('meli_orders', 'in', self.ids)])
+
+    def _meli_store_billing(self, partner, doc_number):
+        """Guarda en la orden SU documento y SU contacto de facturacion. El comprador guarda solo los de
+        la ultima compra sincronizada. Si ML no informa el dato, queda el que ya tenia."""
+        self.ensure_one()
+        doc_number = (doc_number or '').strip()
+        if not partner or not (doc_number or not self.billing_doc_number):
+            return
+        # sólo si cambia: un write igual bloquea la fila y choca con otros imports
+        if self.billing_partner_id != partner or (self.billing_doc_number or '') != doc_number:
+            self.write({'billing_partner_id': partner.id, 'billing_doc_number': doc_number})
+
+    def _meli_fetch_billing_doc(self, meli):
+        """Documento de facturacion de ESTA orden, pedido a ML (ordenes importadas por una version anterior)."""
+        self.ensure_one()
+        try:
+            response = meli.get("/orders/"+str(self.order_id), {'access_token':meli.access_token})
+            info = self.get_billing_info(order_id=self.order_id, meli=meli, data=response.json()) or {}
+            return str(info.get('DOC_NUMBER') or info.get('doc_number') or '').strip()
+        except Exception as e:
+            _logger.warning("MELI: no se pudo leer el dato fiscal de la orden %s: %s", self.order_id, e)
+            return ''
+
     def orders_update_order_json( self, data, context=None, config=None, meli=None ):
 
         oid = data["id"]
+        _fiscal_on_main = False  # los datos fiscales de esta orden van en el contacto principal
+        _order_doc = ''  # documento de facturacion de ESTA orden
         order_json = data["order_json"]
         #_logger.info( "data:" + str(data) )
         context = context or self.env.context
@@ -6236,10 +6293,12 @@ class mercadolibre_orders(models.Model):
             #if (sorder_s and len(sorder_s)>0):
             #    sorder = saleorder_obj.browse(sorder_s[0] )
 
-        if (sorder and sorder.meli_update_forbidden):
+        # la venta de un pack no se encuentra por el id de una sola orden
+        _blocked = ((sorder or saleorder_obj) | (order or order_obj)._meli_linked_sales()).filtered('meli_update_forbidden')[:1]
+        if _blocked:
             # 26.309 (caso-K02): freno sin escritura. WARNING una vez por venta (era ERROR en cada
             # llamada) + marca para que la notificacion se cierre sin reintentar.
-            meli_log_update_forbidden(_logger, sorder, " (orden ML %s)" % order_json.get("id"))
+            meli_log_update_forbidden(_logger, _blocked, " (orden ML %s)" % order_json.get("id"))
             return {'error': 'Forbidden to upate by meli_oerp', 'meli_update_forbidden': True}
 
         seller_id = None
@@ -6372,6 +6431,7 @@ class mercadolibre_orders(models.Model):
                 'billing_info': self.billing_info(Buyer['billing_info']),
             }
             buyer_fields.update(self.buyer_additional_info(Buyer['billing_info']))
+            _order_doc = buyer_fields.get('billing_info_doc_number')
             buyer_fields.update({'name': self.buyer_full_name(Buyer) })
 
             #buyer_ids = buyers_obj.sudo().search([  ('buyer_id','=',buyer_fields['buyer_id'] ) ] + company_domain, limit=1 )
@@ -6414,6 +6474,7 @@ class mercadolibre_orders(models.Model):
                     buyer_id.sudo().write( ( buyer_fields ) )
                 #if (len(buyer_ids)>0):
                 #      buyer_id = buyer_ids[0]
+            _ar_doc_key = None
             if (buyer_id):
                 meli_buyer_fields['meli_buyer'] = buyer_id.id
                 if (('doc_type' in Buyer['billing_info']) and ('afip.responsability.type' in self.env)):
@@ -6513,6 +6574,24 @@ class mercadolibre_orders(models.Model):
                     if Buyer['billing_info'].get('doc_number'):
                         _ml_explicit_fiscal_fields.add('vat')
                     meli_buyer_fields['vat'] = Buyer['billing_info']['doc_number']
+
+                # Argentina en Odoo 20: el documento va en vat (CUIT) o en los identificadores (DNI y otros).
+                # Acá queda en 'vat' como en las demás versiones; se ubica al escribir (_meli_ar_document_vals).
+                if (Buyer['billing_info'].get('doc_type') and company.country_id.code == "AR"
+                        and self.env['res.partner']._meli_ar_identifiers_active()):
+                    _doc_number = Buyer['billing_info'].get('doc_number')
+                    _ar_doc_key = self.env['res.partner']._meli_ar_document_key(Buyer['billing_info']['doc_type'], _doc_number)
+                    _resp_code = MELI_AR_RESPONSIBILITY.get((Buyer['billing_info'].get('TAXPAYER_TYPE_ID') or '').strip().upper())
+                    if _resp_code:
+                        _ml_explicit_fiscal_fields.add('l10n_ar_afip_responsibility_type_id')
+                    _resp = self.env['l10n_ar.afip.responsibility.type'].search([('code', '=', _resp_code or '5')], limit=1)
+                    if _resp:
+                        meli_buyer_fields['l10n_ar_afip_responsibility_type_id'] = _resp.id
+                    if _doc_number and _ar_doc_key:
+                        _ml_explicit_fiscal_fields.update(('vat', 'additional_identifiers'))
+                        meli_buyer_fields['vat'] = _doc_number
+                    elif _doc_number:
+                        _logger.warning("Documento de tipo %s sin equivalente en Odoo 20: no se guarda", Buyer['billing_info']['doc_type'])
 
                 #Arg 15.0/17.0 CER BlueOrange Blue Orange
                 if (('doc_type' in Buyer['billing_info']) and ('partner_document_type_id' in self.env['res.partner']._fields) ):
@@ -7054,11 +7133,11 @@ class mercadolibre_orders(models.Model):
             _fallback_vat = buyer_fields.get('billing_info_doc_number', '')
             _is_generic_vat = _generic_vats and _fallback_vat and _fallback_vat.strip().upper() in _generic_vats
             if (search_partner_vat_match and (not partner_id and _fallback_vat and not _is_generic_vat)):
-                partner_id = respartner_su.search([('vat', '=', _fallback_vat)] + company_only_domain, limit=1)
+                partner_id = respartner_su.search(respartner_su._meli_document_domain(_fallback_vat) + company_only_domain, limit=1)
                 if partner_id:
                     partner_id.meli_buyer_id = buyer_fields['buyer_id']
                 else:
-                    partner_id = respartner_su.search([('vat', '=', _fallback_vat)] + company_none_domain, limit=1)
+                    partner_id = respartner_su.search(respartner_su._meli_document_domain(_fallback_vat) + company_none_domain, limit=1)
 
             # --- Crear contacto principal si no existe (solo datos de identidad MeLi) ---
             if not partner_id:
@@ -7160,7 +7239,7 @@ class mercadolibre_orders(models.Model):
                         # 26.632: sólo si el principal no tiene documento (y no facturó) o es el
                         # MISMO. Si no, Modo 3: contacto fiscal propio, y el principal no se reescribe
                         # (sus facturas emitidas siguen mostrando el receptor que recibió ARCA).
-                        _main_doc = partner_id.vat
+                        _main_doc = partner_id._meli_document()
                         _target, _why = _meli_fiscal_on_main_decision(
                             _main_doc, billing_child_fields.get('vat'),
                             (not _meli_doc_key(_main_doc)) and self._meli_partner_has_posted_invoices(partner_id),
@@ -7202,7 +7281,8 @@ class mercadolibre_orders(models.Model):
                                     and partner_id[k]):
                                 continue
                             _fiscal_update[k] = v
-                        _fiscal_update = _meli_partner_vals_changed(partner_id, _fiscal_update)
+                        _fiscal_update = _meli_partner_vals_changed(
+                            partner_id, partner_id._meli_ar_document_vals(_fiscal_update, _ar_doc_key))
                         if _fiscal_update:
                             try:
                                 partner_id.write(_fiscal_update)
@@ -7230,8 +7310,7 @@ class mercadolibre_orders(models.Model):
 
                 # 1) Buscar entidad fiscal por VAT global (un CUIT = un contacto fiscal)
                 if billing_vat:
-                    partner_invoice_id = respartner_obj.search([
-                        ('vat', '=', billing_vat),
+                    partner_invoice_id = respartner_obj.search(respartner_obj._meli_document_domain(billing_vat) + [
                         ('type', '=', 'invoice'),
                         ('company_id', 'in', [company.id, False] if company else [False]),
                     ], limit=1)
@@ -7241,8 +7320,7 @@ class mercadolibre_orders(models.Model):
                     partner_invoice_id = respartner_obj.search([
                         ('parent_id', '=', partner_id.id),
                         ('type', '=', 'invoice'),
-                        ('vat', '=', billing_vat),
-                    ], limit=1)
+                    ] + respartner_obj._meli_document_domain(billing_vat), limit=1)
 
                 # 3) Fallback legacy: buscar por meli_order_id + parent_id
                 if billing_vat and not partner_invoice_id:
@@ -7338,14 +7416,15 @@ class mercadolibre_orders(models.Model):
 
                     # Sólo lo que CAMBIA (ver _meli_partner_vals_changed): un write sin cambios
                     # igual bloquea la fila del contacto y choca con otros imports concurrentes.
-                    invoice_update = _meli_partner_vals_changed(partner_invoice_id, invoice_update)
+                    invoice_update = _meli_partner_vals_changed(
+                        partner_invoice_id, partner_invoice_id._meli_ar_document_vals(invoice_update, _ar_doc_key))
                     if invoice_update:
                         _logger.info("Actualizando contacto facturación id:%s vat:%s campos:%s",
                                      partner_invoice_id.id, invoice_update.get('vat', '-'), list(invoice_update.keys()))
                         try:
                             partner_invoice_id.write(invoice_update)
                         except ValidationError as ve:
-                            bad_vat = invoice_update.pop("vat", None)
+                            bad_vat = invoice_update.pop("vat", None) or invoice_update.pop("additional_identifiers", None)
                             if bad_vat:
                                 try:
                                     partner_invoice_id.write(invoice_update)
@@ -7366,12 +7445,13 @@ class mercadolibre_orders(models.Model):
                             })
                             if company and company.id:
                                 billing_child_fields['company_id'] = company.id
+                            billing_child_fields = respartner_obj._meli_ar_document_vals(billing_child_fields, _ar_doc_key)
                             partner_invoice_id = respartner_obj.create(billing_child_fields)
                             _mx_cfdi_new_partner_ids.add(partner_invoice_id.id)
                             _logger.info("Entidad fiscal creada: %s (VAT: %s) vinculada a buyer: %s",
                                          partner_invoice_id.name, billing_vat, partner_id.name)
                     except ValidationError as ve:
-                        bad_vat = billing_child_fields.pop("vat", None)
+                        bad_vat = billing_child_fields.pop("vat", None) or billing_child_fields.pop("additional_identifiers", None)
                         if bad_vat:
                             try:
                                 partner_invoice_id = respartner_obj.create(billing_child_fields)
@@ -7385,7 +7465,7 @@ class mercadolibre_orders(models.Model):
             # Verificación post-update: confirmar que vat y tipo de documento se guardaron
             if partner_invoice_id and partner_invoice_id != partner_id:
                 partner_invoice_id.invalidate_recordset()
-                _saved_vat = partner_invoice_id.vat
+                _saved_vat = partner_invoice_id._meli_document()
                 _saved_doc_type = None
                 _doc_type_field = None
                 _saved_afip_resp = None
@@ -7397,7 +7477,12 @@ class mercadolibre_orders(models.Model):
                     _doc_type_field = 'l10n_latam_identification_type_id'
                 if 'l10n_ar_afip_responsibility_type_id' in partner_invoice_id._fields:
                     _saved_afip_resp = partner_invoice_id.l10n_ar_afip_responsibility_type_id
-                if not _saved_vat or not _saved_doc_type:
+                if _ar_doc_key:
+                    _logger.log(logging.INFO if _saved_vat else logging.WARNING,
+                                "POST-CHECK contacto facturación id:%s - documento:%s codigo ARCA:%s afip_resp:%s",
+                                partner_invoice_id.id, _saved_vat or 'FALTA', partner_invoice_id.l10n_ar_afip_code or '-',
+                                (_saved_afip_resp and _saved_afip_resp.name) or 'FALTA')
+                elif not _saved_vat or not _saved_doc_type:
                     _logger.warning("POST-CHECK contacto facturación id:%s - vat:%s %s:%s afip_resp:%s - DATOS FISCALES INCOMPLETOS",
                                     partner_invoice_id.id,
                                     _saved_vat or 'FALTA',
@@ -7778,6 +7863,9 @@ class mercadolibre_orders(models.Model):
                 _logger.warning("orders_update_order_json > no se pudo vincular el comprador %s a la orden %s: %s",
                                 buyer_id.id, order.id, _e)
 
+        if order:
+            order._meli_store_billing(partner_invoice_id, _order_doc)
+
         # Fetch discount details from ML API to determine seller-funded portion
         # 26.229: el cupón puede venir SÓLO en los pagos (payments[].coupon_amount) y no en
         # `coupon.amount` de la orden; en ese caso tampoco se buscaba quién lo paga y la venta se
@@ -7885,7 +7973,9 @@ class mercadolibre_orders(models.Model):
             # If we resolved a billing child different from the buyer parent,
             # propagate partner_invoice_id to the pack SO so meli_create_invoice
             # finds the billing child (with fiscal data) instead of the parent.
-            if order and order.sale_order and partner_invoice_id and partner_id and partner_invoice_id.id != partner_id.id:
+            # También si los datos fiscales de ESTA orden son los del principal (_fiscal_on_main).
+            if order and order.sale_order and partner_invoice_id and partner_id and (
+                    partner_invoice_id.id != partner_id.id or _fiscal_on_main):
                 _pack_so = order.sale_order
                 if ((not _pack_so.partner_invoice_id or _pack_so.partner_invoice_id.id != partner_invoice_id.id)
                         and not _pack_so._meli_address_locked('partner_invoice_id')):  # [#caso-K03]
@@ -9658,6 +9748,9 @@ class mercadolibre_orders(models.Model):
     currency_id = fields.Char(string='Currency')
     buyer =  fields.Many2one( "mercadolibre.buyers","Buyer")
     buyer_billing_info = fields.Text(string="Billing Info")
+    billing_partner_id = fields.Many2one("res.partner", string="Contacto de facturación de la orden", readonly=True, copy=False,
+        help="Contacto con los datos fiscales que Mercado Libre informó para esta orden.")
+    billing_doc_number = fields.Char(string="Documento de facturación de la orden", readonly=True, copy=False)
     seller = fields.Text( string='Seller Name' )
     tags = fields.Text(string="Tags")
     context = fields.Char(string="Context",index=True)

@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 20.0.26.766 — 2026-12-29
+- cada venta factura con sus propios datos fiscales: en un pack se usan los de sus órdenes y no los de la última compra del comprador. Una venta facturada o bloqueada no se modifica al sincronizar; la factura se libera sólo con notas de crédito por el total. En Argentina el CUIT y el DNI se guardan donde los espera Odoo 20.
+
 ## 20.0.26.765 — 2026-12-29
 - una venta ya facturada conserva su contacto de facturación al volver a sincronizar. Una factura anulada entera con nota de crédito no cuenta: vale el dato que informe Mercado Libre.
 
