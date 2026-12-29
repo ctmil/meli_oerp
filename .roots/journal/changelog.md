@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 20.0.26.768 — 2026-12-29
+- carrito con cupón a cargo del vendedor: el descuento se reparte entre los productos y la venta queda por el importe cobrado.
+
 ## 20.0.26.767 — 2026-12-29
 - Una venta sin país en la dirección toma el de la compañía que vende (bases con varias compañías). Documento fiscal del comprador de Chile, Colombia, Brasil, Uruguay, Perú y Ecuador.
 
