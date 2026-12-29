@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Documento fiscal del comprador en Odoo 20 (Argentina, Chile, Colombia y Brasil).
+"""Documento fiscal del comprador en Odoo 20 (Argentina, Chile, Colombia, Brasil, Uruguay, Perú y Ecuador).
 
 Hasta la 19 el documento iba en ``vat`` + ``l10n_latam_identification_type_id``. Desde la 20 ese campo no existe:
 ``vat`` acepta sólo el número de contribuyente (CUIT, RUT, NIT, CNPJ) y el resto va en ``additional_identifiers``
@@ -22,6 +22,11 @@ MELI_DOC_KEYS = {
            'TI': 'CO_TI', 'RC': 'CO_RC', 'TE': 'CO_TE', 'PEP': 'CO_PEP', 'PPT': 'CO_PPT', 'NIUP': 'CO_NIUP',
            'PASAPORTE': 'PASSPORT', 'PASSPORT': 'PASSPORT', 'PA': 'PASSPORT'},
     'BR': {'CNPJ': 'vat', 'CPF': 'BR_CN'},
+    'UY': {'RUT': 'vat', 'RUC': 'vat', 'CI': 'UY_CI', 'C.I.': 'UY_CI', 'DNI': 'UY_DNI', 'NIE': 'UY_NIE',
+           'PASAPORTE': 'PASSPORT', 'PASSPORT': 'PASSPORT'},
+    'PE': {'RUC': 'vat', 'DNI': 'PE_DNI', 'PASAPORTE': 'PASSPORT', 'PASSPORT': 'PASSPORT'},
+    'EC': {'RUC': 'vat', 'CI': 'EC_DNI', 'C.I.': 'EC_DNI', 'CEDULA': 'EC_DNI', 'CÉDULA': 'EC_DNI',
+           'PASAPORTE': 'PASSPORT', 'PASSPORT': 'PASSPORT'},
 }
 MELI_AR_RESPONSIBILITY = {
     'IVA RESPONSABLE INSCRIPTO': '1', 'RESPONSABLE INSCRIPTO': '1',

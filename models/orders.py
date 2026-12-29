@@ -31,7 +31,7 @@ from .meli_oerp_config import *
 from . import cancel_decision as _meli_cd
 from .receiver_cost import shipping_missing_in_paid as _meli_shipping_missing_in_paid_pure
 from . import address_lock as _meli_addr
-from .ar_document import MELI_AR_RESPONSIBILITY
+from .ar_document import MELI_AR_RESPONSIBILITY, MELI_DOC_KEYS
 from time import monotonic as _mono
 from .import_lock import meli_import_guard as _meli_import_guard
 from .gtin import meli_item_gtins
@@ -6593,9 +6593,9 @@ class mercadolibre_orders(models.Model):
                     elif _doc_number:
                         _logger.warning("Documento de tipo %s sin equivalente en Odoo 20: no se guarda", Buyer['billing_info']['doc_type'])
 
-                # Chile, Colombia y Brasil en Odoo 20: igual que Argentina, sin l10n_latam_identification_type_id.
+                # Chile, Colombia, Brasil, Uruguay, Perú y Ecuador en Odoo 20: igual que Argentina, sin l10n_latam_identification_type_id.
                 _doc_country = company.country_id.code
-                if (_doc_country in ("CL", "CO", "BR") and Buyer['billing_info'].get('doc_type')
+                if (_doc_country != "AR" and _doc_country in MELI_DOC_KEYS and Buyer['billing_info'].get('doc_type')
                         and self.env['res.partner']._meli_identifiers_active(_doc_country)):
                     _doc_number = str(Buyer['billing_info'].get('doc_number') or '').strip()
                     _doc_id_key = self.env['res.partner']._meli_document_key(

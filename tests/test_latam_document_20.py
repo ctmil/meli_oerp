@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Odoo 20: documento del comprador de Chile, Colombia y Brasil. Corre con la localización de cada país."""
+"""Odoo 20: documento del comprador de Chile, Colombia, Brasil, Uruguay, Perú y Ecuador. Corre con la localización de cada país."""
 from unittest.mock import patch
 
 import requests
@@ -15,6 +15,9 @@ CASES = {
     'CO': ('MCO', 'COP', [('NIT', '8001972684', 'BU', '800197268-4', {}), ('CC', '1020304050', 'CO', False, {'CO_CC': '1020304050'}),
                           ('CE', '512345', 'CO', False, {'CO_CE': '512345'})]),
     'BR': ('MLB', 'BRL', [('CNPJ', '11222333000181', 'BU', '11222333000181', {}), ('CPF', '52998224725', 'CO', False, {'BR_CN': '52998224725'})]),
+    'UY': ('MLU', 'UYU', [('RUT', '211003420017', 'BU', '211003420017', {}), ('CI', '12345672', 'CO', False, {'UY_CI': '12345672'})]),
+    'PE': ('MPE', 'PEN', [('RUC', '20100047218', 'BU', '20100047218', {}), ('DNI', '10117410', 'CO', False, {'PE_DNI': '10117410'})]),
+    'EC': ('MEC', 'USD', [('RUC', '1792060346001', 'BU', '1792060346001', {}), ('CI', '1710034065', 'CO', False, {'EC_DNI': '1710034065'})]),
 }
 
 
@@ -37,9 +40,9 @@ class TestLatamDocument20(common.TransactionCase):
     def setUp(self):
         super().setUp()
         self.Partner = self.env['res.partner']
-        installed = self.env['ir.module.module'].search([('name', 'in', ['l10n_cl', 'l10n_co', 'l10n_br']), ('state', '=', 'installed')])
+        installed = self.env['ir.module.module'].search([('name', 'in', ['l10n_%s' % c.lower() for c in CASES]), ('state', '=', 'installed')])
         if 'l10n_latam_identification_type_id' in self.Partner._fields or not installed:
-            self.skipTest('sin l10n_cl / l10n_co / l10n_br de Odoo 20')
+            self.skipTest('sin la localización de Odoo 20 de alguno de estos países')
         self.code = installed[0].name[-2:].upper()
         self.site, self.currency, self.cases = CASES[self.code]
         self.company = self.env.company
@@ -110,7 +113,8 @@ class TestLatamDocument20(common.TransactionCase):
                 self.assertIn(partner, self.Partner.search(self.Partner._meli_document_domain(case[1])))
 
     def test_invalid_document_does_not_stop_the_sale(self):
-        bad = {'CL': ('RUT', '760864281', 'BU'), 'CO': ('NIT', '8001972681', 'BU'), 'BR': ('CPF', '52998224700', 'CO')}[self.code]
+        bad = {'CL': ('RUT', '760864281', 'BU'), 'CO': ('NIT', '8001972681', 'BU'), 'BR': ('CPF', '52998224700', 'CO'),
+               'UY': ('RUT', '211003420011', 'BU'), 'PE': ('RUC', '20100047211', 'BU'), 'EC': ('CI', '1710034061', 'CO')}[self.code]
         self.assertTrue(self._import(60, bad))
 
     def test_country_data(self):
@@ -120,6 +124,11 @@ class TestLatamDocument20(common.TransactionCase):
         elif self.code == 'CO':
             codes = [self._import(70 + n, case).l10n_co_dian_id_code for n, case in enumerate(self.cases)]
             self.assertEqual(codes, ['31', '13', '22'])
+        elif self.code == 'PE':
+            self.assertEqual([self._import(70 + n, case).l10n_pe_sunat_id_code for n, case in enumerate(self.cases)], ['6', '1'])
+        elif self.code in ('UY', 'EC'):
+            values = [self._import(70 + n, case)._get_preferred_legal_entity_identifier_vals()['value'] for n, case in enumerate(self.cases)]
+            self.assertEqual(values, [case[1] for case in self.cases])
         else:
             values = [self._import(70 + n, case)._get_preferred_legal_entity_identifier_vals()['value'] for n, case in enumerate(self.cases)]
             self.assertEqual(values, ['11222333000181', '52998224725'])
