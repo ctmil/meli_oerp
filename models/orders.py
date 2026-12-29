@@ -1242,9 +1242,22 @@ class sale_order(models.Model):
                 order.write(upd)
         return orders
 
-    def _meli_address_locked(self, fname):
-        """True si el contacto `fname` (partner_invoice_id / partner_shipping_id) se fijo a mano."""
+    def _meli_invoice_contact_fixed(self):
+        """True si la venta ya tiene una factura publicada: su contacto de facturacion no cambia.
+
+        Una factura anulada entera con nota de credito no cuenta: hay que volver a facturar, y vale
+        el dato que informe ML.
+        """
         self.ensure_one()
+        return bool(self.partner_invoice_id and self.sudo().invoice_ids.filtered(
+            lambda m: m.move_type == 'out_invoice' and m.state == 'posted' and m.payment_state != 'reversed'))
+
+    def _meli_address_locked(self, fname):
+        """True si el contacto `fname` (partner_invoice_id / partner_shipping_id) se fijo a mano,
+        o si es el de facturacion y la venta ya esta facturada."""
+        self.ensure_one()
+        if fname == 'partner_invoice_id' and self._meli_invoice_contact_fixed():
+            return True
         cur = self[fname]
         edited = bool(fname == 'partner_shipping_id' and cur and cur._meli_address_manually_edited())
         return _meli_addr.order_contact_locked(cur.id, self[self._MELI_ADDR_AUTO[fname]].id,
@@ -1266,6 +1279,13 @@ class sale_order(models.Model):
             auto_f = self._MELI_ADDR_AUTO[fname]
             cur = order[fname]
             edited = bool(fname == 'partner_shipping_id' and cur and cur._meli_address_manually_edited())
+            if fname == 'partner_invoice_id' and ml_id and ml_id != cur.id and order._meli_invoice_contact_fixed():
+                vals.pop(fname, None)
+                _logger.info("MELI SO %s (id=%s): ya facturada, conserva el contacto de facturacion id=%s (no id=%s)",
+                             order.name, order.id, cur.id, ml_id)
+                if 'partner_id' in vals:
+                    vals[fname] = cur.id  # es compute sobre partner_id
+                continue
             decision = _meli_addr.decide_order_contact(False, cur.id, order[auto_f].id,
                                                        order.partner_id.id, ml_id, edited)
             if decision == _meli_addr.WRITE:
@@ -4946,6 +4966,8 @@ class mercadolibre_orders(models.Model):
         current = so and so.partner_id
         if not partner_id or not partner_invoice_id:
             return partner_id, partner_shipping_id
+        if so and so._meli_invoice_contact_fixed():
+            partner_invoice_id = so.partner_invoice_id  # ya facturada: ni la factura ni el cliente se mueven
         if not option and not (current and current == partner_invoice_id):
             return partner_id, partner_shipping_id
         fixed_default = bool((contact_default and partner_id == contact_default)
