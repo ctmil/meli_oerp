@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 20.0.26.775 — 2026-12-30
+- al pasar a otra versión de Odoo se conserva la dirección de la API elegida: no se vuelve a copiar el proxy anterior
+
 ## 20.0.26.774 — 2026-12-30
 - el aviso de desconexión va en el idioma de quien lo recibe; pestaña de la compañía ordenada
 
