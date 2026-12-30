@@ -953,7 +953,7 @@ Mercado Libre marca las ventas sin envío («acordar la entrega» con el comprad
    de la empresa se calculaba de una forma que **ignoraba cualquier adaptación hecha en un módulo
    propio del cliente**: el ajuste quedaba escrito pero nunca se ejecutaba, sin dar error.
 
-Reportado por R&D Metabolismo (tickets 601 y 514).
+Reportado por un cliente.
 
 Requiere actualizar el módulo (`-u meli_oerp`).
 

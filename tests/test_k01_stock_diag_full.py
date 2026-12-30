@@ -106,7 +106,7 @@ class TestStockDiagFull(TransactionCase):
         return p
 
     def test_1_stock_solo_en_full_no_reactiva(self):
-        """PMG9378/PMG8009/PMG5630_10: existencia solo en MLF => no se pide activar (publicaria 0)."""
+        """REF5187/REF3047/REF5594_10: existencia solo en MLF => no se pide activar (publicaria 0)."""
         self._producto('TK01F', 'MLM534572500', self.loc_full, 3.0)
         meli = _FakeMeli({'MLM534572500': [_item('MLM534572500', 'paused')]})
         with self.assertLogs('odoo.addons.meli_oerp.models.company', level='WARNING'):

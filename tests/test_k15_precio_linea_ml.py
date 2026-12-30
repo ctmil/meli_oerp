@@ -38,7 +38,7 @@ class TestPrecioLineaMl(common.TransactionCase):
         # como en cliente E: la venta queda en presupuesto (no se confirma en la sincronizacion)
         cls.company.mercadolibre_order_confirmation = 'manual'
         cls.product = cls.env['product.product'].create({
-            'name': 'Cuadro Decorativo', 'taxes_id': [(5, 0, 0)], 'meli_id': 'MLM000TEST', 'default_code': 'YNPQ87632'})
+            'name': 'Cuadro Decorativo', 'taxes_id': [(5, 0, 0)], 'meli_id': 'MLM000TEST', 'default_code': 'SKUX87632'})
 
     def setUp(self):
         super().setUp()
