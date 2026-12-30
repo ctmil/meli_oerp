@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 17.0.26.774 — 2026-12-30
+- el aviso de desconexión va en el idioma de quien lo recibe; pestaña de la compañía ordenada
+
 ## 17.0.26.773 — 2026-12-30
 - la compañía muestra desde cuándo está desconectada y a qué correo avisar
 
