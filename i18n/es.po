@@ -2796,3 +2796,27 @@ msgstr "Asistente de importación"
 #: model:ir.model.fields,field_description:meli_oerp.field_mercadolibre_shipment__receiver_zip_code
 msgid "Zip Code"
 msgstr "Código Postal"
+
+#. module: meli_oerp
+#: model:mail.template,subject:meli_oerp.meli_cron_error_mailer
+msgid "MercadoLibre disconnected: {{ ctx.get('account_name') or object.name or '' }}"
+msgstr "MercadoLibre desconectado: {{ ctx.get('account_name') or object.name or '' }}"
+
+#. module: meli_oerp
+#: model:mail.template,body_html:meli_oerp.meli_cron_error_mailer
+msgid ""
+"<div>\n"
+"<p>Odoo lost the connection with MercadoLibre for <strong t-out=\"ctx.get('account_name') or object.name or ''\"></strong>.</p>\n"
+"<p>Until it is restored, orders are not imported and stock and prices are not updated.</p>\n"
+"<p>To restore it, open MercadoLibre in Odoo, enter the account and press the button to log in.</p>\n"
+"<p>Error: <span t-out=\"ctx.get('job_exception') or ''\"></span></p>\n"
+"<p>Database: <span t-out=\"ctx.get('dbname') or ''\"></span></p>\n"
+"</div>"
+msgstr ""
+"<div>\n"
+"<p>Odoo perdió la conexión con MercadoLibre de <strong t-out=\"ctx.get('account_name') or object.name or ''\"></strong>.</p>\n"
+"<p>Hasta que se recupere, no se importan ventas ni se actualizan el stock y los precios.</p>\n"
+"<p>Para recuperarla, abra MercadoLibre en Odoo, entre a la cuenta y use el botón para iniciar sesión.</p>\n"
+"<p>Error: <span t-out=\"ctx.get('job_exception') or ''\"></span></p>\n"
+"<p>Base de datos: <span t-out=\"ctx.get('dbname') or ''\"></span></p>\n"
+"</div>"

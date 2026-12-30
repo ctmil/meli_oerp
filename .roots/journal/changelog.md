@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 18.0.26.771 — 2026-12-30
+- aviso por correo cuando MercadoLibre queda desconectado: vuelve a funcionar, con texto claro y una vez por desconexión; mensajes en castellano
+
 ## 18.0.26.770 — 2026-12-30
 - pantallas en castellano para todos los países (antes sólo Argentina); los textos que faltaban, traducidos
 
