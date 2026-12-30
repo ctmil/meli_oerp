@@ -105,3 +105,13 @@ class TestAvisoDesconexion(TransactionCase):
         self.assertTrue(self.company.meli_disconnected_since, "se registra en la compañía guardada")
         nueva = self.env['res.company'].new({'name': 'Nueva'})
         self.assertFalse(self.util._meli_notify_disconnected(nueva, nueva, True, 'x'))
+
+    def test_i_idioma_de_quien_lo_recibe(self):
+        self.env['res.lang']._activate_lang('es_MX')
+        self.env['res.lang']._activate_lang('fr_FR')
+        users = self.env['res.users'].search([('share', '=', False), ('company_ids', 'in', self.company.ids)])
+        users.write({'lang': 'es_MX'})
+        self.assertEqual(self.util._meli_notify_lang(self.company, 'afuera@example.com'), 'es_MX')
+        user = users[:1]
+        user.write({'lang': 'fr_FR', 'email': 'Frances@example.com'})
+        self.assertEqual(self.util._meli_notify_lang(self.company, 'x@example.com, frances@example.com'), 'fr_FR')
