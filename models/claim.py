@@ -251,7 +251,7 @@ class mercadolibre_claim(models.Model):
             cid = Claim.get("id")
             if not cid:
                 continue
-            # 26.329 (caso-K09 cliente C, bus 2026-09-25T11:30:34Z): /claims/search trae tambien los reclamos
+            # 26.329 (caso-K09 cliente C): /claims/search trae tambien los reclamos
             # donde la cuenta es COMPRADORA (complainant). El GET del detalle da 403 y quedaba un ERROR
             # por corrida + un reclamo ajeno en la base. Solo se sincronizan los que nos tienen de parte
             # reclamada; sin seller_id conocido, comportamiento anterior.
