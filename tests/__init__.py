@@ -89,3 +89,4 @@ from . import test_26765_facturada_conserva_contacto
 from . import test_fiscal_por_venta
 from . import test_receptor_por_venta
 from . import test_seller_company_country
+from . import test_26771_aviso_desconexion

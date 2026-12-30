@@ -2329,7 +2329,7 @@ class mercadolibre_shipment(models.Model):
                             #_logger.info("Create sale.order pack: ALL PASS OK")
                             if sorder_pack:
                                 sorder_pack.meli_fix_team( meli=meli, config=config )
-                                meli_message_post(order, "Sale order created (pack)!", config=config, routine=True)
+                                meli_message_post(order, "Venta de Odoo creada (carrito)", config=config, routine=True)
                     
                         if (sorder_pack.id):
                             shipment.sale_order = sorder_pack

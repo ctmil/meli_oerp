@@ -527,6 +527,8 @@ class res_company(models.Model):
         return res
 
     mercadolibre_cron_refresh = fields.Boolean(string='Keep alive',help='Cron Automatic Token Refresh for keeping ML connection alive.')
+    meli_disconnected_since = fields.Datetime(string="Desconectada de MercadoLibre desde", readonly=True, copy=False)
+    meli_disconnected_notified = fields.Boolean(string="Desconexión avisada por correo", readonly=True, copy=False)
     mercadolibre_cron_mail = fields.Many2one(
         comodel_name="mail.template",
         string="Error E-mail Template",
