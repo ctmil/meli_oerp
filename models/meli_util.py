@@ -1631,8 +1631,11 @@ class MeliUtil(models.AbstractModel):
         multiget = False if flag in ('0', 'false', 'no', 'off') else None
         return meli_items_get(meli, ids, attributes=attributes, extra=extra, multiget=multiget, log_tag=log_tag)
 
-    def _meli_notify_disconnected(self, record, company, disconnected, message, enabled=True):
-        """Avisa por correo, UNA vez por desconexión, que `record` (compañía o cuenta) perdió la sesión de ML.
+    def _meli_notify_disconnected(self, record, company, disconnected, message, enabled=True, email_to=None):
+        """Registra desde cuándo `record` (compañía o cuenta) está sin sesión de ML y lo avisa por correo UNA vez.
+
+        Destinatario: `email_to` (el de la cuenta) o, si no hay, el correo de la compañía cuando ésta tiene
+        elegida la plantilla. Sin ninguno de los dos sólo queda registrada la fecha.
 
         get_new_instance corre en cada tarea y en cada llamada: el correo sale recién cuando la cuenta lleva
         una hora sin conexión (un corte breve no avisa) y no se repite hasta que se recupere. Va por la cola
@@ -1641,13 +1644,18 @@ class MeliUtil(models.AbstractModel):
         if not record:
             return False
         record = record.sudo()
-        template = company.sudo().mercadolibre_cron_mail
+        company = company.sudo()
+        email_to = (email_to or '').strip()
+        template = company.mercadolibre_cron_mail
+        if email_to and not template:
+            template = self.env.ref('meli_oerp.meli_cron_error_mailer', raise_if_not_found=False)
         since = record.meli_disconnected_since
-        pending = bool(disconnected and enabled and template and company.sudo().email)
+        pending = bool(disconnected and enabled)
+        can_send = bool(template and (email_to or company.email))
         if not pending and not since:
             return False
         now = fields.Datetime.now()
-        send = bool(pending and since and not record.meli_disconnected_notified and since <= now - timedelta(hours=1))
+        send = bool(pending and can_send and since and not record.meli_disconnected_notified and since <= now - timedelta(hours=1))
         if pending and since and not send:
             return False
         try:
@@ -1657,9 +1665,15 @@ class MeliUtil(models.AbstractModel):
                                     (record.id,), log_exceptions=False)
                 if send:
                     record.write({'meli_disconnected_notified': True})
+                    values = {}
+                    if email_to:
+                        # en 19+ el destinatario de la plantilla viaja como contacto: se reemplaza por el elegido
+                        values = {'email_to': email_to, 'recipient_ids': []}
+                        if not company.email:
+                            values['email_from'] = self.env.user.sudo().email_formatted
                     template.sudo().with_context(
                         job_exception=str(message or ''), dbname=self.env.cr.dbname,
-                        account_name=record.name).send_mail(company.id, force_send=False)
+                        account_name=record.name).send_mail(company.id, force_send=False, email_values=values)
                 else:
                     record.write({'meli_disconnected_since': now if pending else False, 'meli_disconnected_notified': False})
                 self.env.flush_all()
