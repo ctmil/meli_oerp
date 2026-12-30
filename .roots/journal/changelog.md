@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 18.0.26.773 — 2026-12-30
+- la compañía muestra desde cuándo está desconectada y a qué correo avisar
+
 ## 18.0.26.772 — 2026-12-30
 - la cuenta muestra desde cuándo está desconectada y a qué correo avisar
 
