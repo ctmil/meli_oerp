@@ -1631,6 +1631,17 @@ class MeliUtil(models.AbstractModel):
         multiget = False if flag in ('0', 'false', 'no', 'off') else None
         return meli_items_get(meli, ids, attributes=attributes, extra=extra, multiget=multiget, log_tag=log_tag)
 
+    def _meli_notify_lang(self, company, email_to):
+        """Idioma del aviso: el del usuario que lo recibe o, si no es usuario, el más usado por los usuarios internos.
+
+        La ficha de la compañía suele quedar en inglés desde la instalación y no dice en qué idioma trabaja.
+        """
+        users = self.env['res.users'].sudo().search([('share', '=', False), ('company_ids', 'in', company.ids)])
+        emails = [e.strip().lower() for e in (email_to or company.email or '').split(',') if e.strip()]
+        langs = [u.lang for u in users if u.lang and (u.email or '').strip().lower() in emails]
+        langs = langs or [u.lang for u in users if u.lang]
+        return max(sorted(set(langs)), key=langs.count) if langs else False
+
     def _meli_notify_disconnected(self, record, company, disconnected, message, enabled=True, email_to=None):
         """Registra desde cuándo `record` (compañía o cuenta) está sin sesión de ML y lo avisa por correo UNA vez.
 
@@ -1673,6 +1684,7 @@ class MeliUtil(models.AbstractModel):
                         if not company.email:
                             values['email_from'] = self.env.user.sudo().email_formatted
                     template.sudo().with_context(
+                        meli_lang=self._meli_notify_lang(company, email_to),
                         job_exception=str(message or ''), dbname=self.env.cr.dbname,
                         account_name=record.name).send_mail(company.id, force_send=False, email_values=values)
                 else:
