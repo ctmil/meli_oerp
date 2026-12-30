@@ -550,6 +550,8 @@ class res_company(models.Model):
         policy = self.mercadolibre_product_invoice_policy
         return {'invoice_policy': policy} if policy else {}
 
+    meli_disconnected_since = fields.Datetime(string="Desconectada de MercadoLibre desde", readonly=True, copy=False)
+    meli_disconnected_notified = fields.Boolean(string="Desconexión avisada por correo", readonly=True, copy=False)
     mercadolibre_cron_mail = fields.Many2one(
         comodel_name="mail.template",
         string="Error E-mail Template",
