@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 19.0.26.770 — 2026-12-30
+- pantallas en castellano para todos los países (antes sólo Argentina); los textos que faltaban, traducidos
+
 ## 19.0.26.769 — 2026-12-30
 - el receptor de la venta se conserva si ML no trae el documento, en un paquete no depende del orden de importación, y la nota de crédito de otra factura no lo libera. Aviso y filtro de ventas cuyo paquete trae documentos de facturación distintos.
 
