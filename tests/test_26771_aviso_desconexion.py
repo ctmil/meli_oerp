@@ -60,13 +60,26 @@ class TestAvisoDesconexion(TransactionCase):
         self._call(True)
         self.assertEqual(len(self._mails()), 2)
 
-    def test_d_sin_configurar_no_escribe_ni_avisa(self):
-        for vals in ({'mercadolibre_cron_mail': False},):
-            self.company.write(vals)
-            self._call(True)
-            self.assertFalse(self.company.meli_disconnected_since)
+    def test_d_sin_configurar_registra_pero_no_avisa(self):
+        self.company.write({'mercadolibre_cron_mail': False})
+        self._call(True)
+        self.assertTrue(self.company.meli_disconnected_since)
+        self._hace(hours=2)
+        self._call(True)
         self._call(True, enabled=False)
+        self.assertFalse(self.company.meli_disconnected_since)
         self.assertFalse(self._mails())
+
+    def test_f_destinatario_propio(self):
+        self.company.write({'mercadolibre_cron_mail': False, 'email': False})
+        self._hace(hours=2)
+        antes = self.env['mail.mail'].sudo().search([]).ids
+        self._call(True, email_to=' uno@example.com, dos@example.com ')
+        mail = self.env['mail.mail'].sudo().search([('id', 'not in', antes)])
+        self.assertEqual(len(mail), 1)
+        self.assertEqual(mail.email_to, 'uno@example.com, dos@example.com')
+        self.assertFalse(mail.recipient_ids)
+        self.assertTrue(mail.email_from)
 
     def test_e_error_del_correo_no_rompe_la_llamada(self):
         self._hace(hours=2)
