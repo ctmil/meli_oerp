@@ -8061,7 +8061,7 @@ class mercadolibre_orders(models.Model):
             if 'pack_order' in order_json["tags"] and order and order.shipping_id:
                 #_logger.info("Pack Order, dont create sale.order, leave it to mercadolibre.shipment")
                 if not order.sale_order:
-                    meli_message_post(order, "Pack Order, dont create sale.order, leave it to mercadolibre.shipment", config=config,
+                    meli_message_post(order, "Venta de un carrito: la venta de Odoo se crea desde el envío", config=config,
                                       routine=True)
             elif not meli_order_fields.get('partner_id'):
                 # SAFETY GUARD: sale.order.partner_id is NOT NULL en la BD. Si
@@ -8103,7 +8103,7 @@ class mercadolibre_orders(models.Model):
                 if sorder:
                     sorder.meli_fix_team( meli=meli, config=config )
                     if order:
-                        meli_message_post(order, "Sale order created!", config=config, routine=True)
+                        meli_message_post(order, "Venta de Odoo creada", config=config, routine=True)
 
 
         #check error
@@ -8964,7 +8964,7 @@ class mercadolibre_orders(models.Model):
         else:
             _logger.error("Warning: sale order not created!")
             if order:
-                meli_message_post(order, "Warning: sale order not created!", config=config)
+                meli_message_post(order, "Atención: no se creó la venta de Odoo", config=config)
 
         try:
             self.orders_get_invoice( meli=meli, config=config )
