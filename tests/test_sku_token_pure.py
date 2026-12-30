@@ -17,7 +17,7 @@ st = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(st)
 
 CATALOG = {'21342': ['P1'], '21170': ['P2'], '3': ['P3'], '4011030': ['P4'],
-           'CBPSR001': ['P5', 'P6']}  # CBPSR001 repetido en Odoo
+           'ABCDE001': ['P5', 'P6']}  # ABCDE001 repetido en Odoo
 
 
 def lookup(tok):
@@ -41,7 +41,7 @@ class TestSkuTokens(unittest.TestCase):
         self.assertEqual(st.meli_sku_token_pick('ALIMENTO CORDERO 3K-21170', None, lookup)[0], ['P2'])
         self.assertEqual(st.meli_sku_token_pick('99999-NADA', None, lookup)[2], st.RESULT_NO_MATCH)
         self.assertEqual(st.meli_sku_token_pick('4011030-ROYAL X 3 KG', None, lookup)[2], st.RESULT_AMBIGUOUS_TOKENS)
-        self.assertEqual(st.meli_sku_token_pick('CBPSR001-COMBO', None, lookup)[2], st.RESULT_AMBIGUOUS_PRODUCT)
+        self.assertEqual(st.meli_sku_token_pick('ABCDE001-COMBO', None, lookup)[2], st.RESULT_AMBIGUOUS_PRODUCT)
         self.assertEqual(st.meli_sku_token_pick('21342', None, lookup)[2], st.RESULT_NO_TOKENS)
         self.assertEqual(st.meli_sku_token_pick('cbx-21342', None, lookup)[0], ['P1'])
 
