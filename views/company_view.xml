@@ -16,7 +16,7 @@
                 <data>
                     <notebook>
                         <page string="MercadoLibre">
-                          <field name="mercadolibre_state"/>
+                          <field name="mercadolibre_state" invisible="1"/>
                           <div class="alert alert-danger" role="alert" invisible="not meli_disconnected_since">
                             Sin conexión con MercadoLibre desde <field name="meli_disconnected_since" readonly="1" class="oe_inline"/>.
                             No se importan ventas ni se actualizan el stock y los precios. Para reconectar, use «Iniciar sesión».
@@ -95,7 +95,7 @@
               								<field name="meli_api_url" groups="base.group_system" />
                               <field name="mercadolibre_cron_refresh" invisible="0"/>
                               <field name="meli_disconnect_email" placeholder="ventas@miempresa.com"/>
-                              <field name="mercadolibre_cron_mail" invisible="0"/>
+                              <field name="mercadolibre_cron_mail" groups="base.group_no_one"/>
                             </group>
                             <group string="Configuración básica" col="2">
                               <group>
@@ -198,7 +198,7 @@
                                 <field name="mercadolibre_post_barcode" invisible="0"/>
                                 <field name="mercadolibre_manufacturer_source"/>
                                 <field name="mercadolibre_product_template_override_variant" invisible="0"/>
-                                <field name="mercadolibre_product_template_override_method" invisble="0"/>
+                                <field name="mercadolibre_product_template_override_method" invisible="0"/>
                                 <hr/>
                                 <field name="mercadolibre_product_attribute_creation" invisible="0"/>
                                 <field name="mercadolibre_do_not_use_first_image" invisible="0"/>
