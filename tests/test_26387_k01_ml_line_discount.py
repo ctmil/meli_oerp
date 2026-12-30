@@ -49,8 +49,8 @@ class TestLineaMlSinDescuentoDeTarifa(common.TransactionCase):
             cls.company.mercadolibre_cron_get_orders_shipment_client = True
         cls.company.mercadolibre_order_confirmation = 'manual'
         cls.product = cls.env['product.product'].create({
-            'name': 'Refaccion PMG4967', 'taxes_id': [(5, 0, 0)], 'list_price': UNIT,
-            'meli_id': 'MLM000TEST', 'default_code': 'PMG4967_BK'})
+            'name': 'Refaccion REF2016', 'taxes_id': [(5, 0, 0)], 'list_price': UNIT,
+            'meli_id': 'MLM000TEST', 'default_code': 'REF2016_BK'})
         Item = cls.env['product.pricelist.item']
         # 16-19: compute_price 'percentage' + percent_price; 20: 'discount' + price_discount
         rule = ({'compute_price': 'percentage', 'percent_price': PCT} if 'percent_price' in Item._fields
@@ -59,7 +59,7 @@ class TestLineaMlSinDescuentoDeTarifa(common.TransactionCase):
 
     def _sync(self, unit=UNIT, paid=UNIT, coupon=0.0):
         routes = [('/orders/%s/discounts' % OID, {'details': []}),
-                  ('/items/', {'id': 'MLM000TEST', 'title': 'Refaccion PMG4967'})]
+                  ('/items/', {'id': 'MLM000TEST', 'title': 'Refaccion REF2016'})]
         oj = _order_json(oid=OID, unit=unit, paid=paid, coupon=coupon)
         with patch('odoo.addons.meli_oerp.models.orders.requests.get', return_value=_MPNoDisponible()), \
                 mute_logger(*_MUTE):

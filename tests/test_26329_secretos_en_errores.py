@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""26.329 (bus 2026-09-25T14:30:56Z): el JSON de error de ML que se persiste en meli_stock_error /
+"""26.329: el JSON de error de ML que se persiste en meli_stock_error /
 meli_price_error / notificacion NO puede guardar el access_token. Sin red."""
 from odoo.tests import TransactionCase, tagged
 
