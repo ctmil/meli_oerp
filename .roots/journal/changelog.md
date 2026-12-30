@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 16.0.26.772 — 2026-12-30
+- la cuenta muestra desde cuándo está desconectada y a qué correo avisar
+
 ## 16.0.26.771 — 2026-12-30
 - aviso por correo cuando MercadoLibre queda desconectado: vuelve a funcionar, con texto claro y una vez por desconexión; mensajes en castellano
 
