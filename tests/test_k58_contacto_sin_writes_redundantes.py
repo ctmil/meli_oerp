@@ -152,10 +152,10 @@ class TestContactoSinWritesRedundantes696(TransactionCase):
 
     def test_contacto_de_facturacion_mismos_valores_no_se_escribe(self):
         from odoo.addons.meli_oerp.models.orders import _meli_partner_vals_changed
-        fact = self.Partner.create({'name': 'Razon Social 696', 'type': 'invoice', 'vat': 'XIA190128J61',
+        fact = self.Partner.create({'name': 'Razon Social Prueba', 'type': 'invoice', 'vat': 'XIA190128J61',
                                     'street': 'Calle 1', 'zip': '44100', 'country_id': self.mx.id,
                                     'state_id': self.jal.id or False})
-        same = {'name': 'Razon Social 696', 'vat': 'XIA190128J61', 'street': 'Calle 1', 'zip': '44100',
+        same = {'name': 'Razon Social Prueba', 'vat': 'XIA190128J61', 'street': 'Calle 1', 'zip': '44100',
                 'country_id': self.mx.id, 'state_id': self.jal.id or False}
         self.assertEqual(_meli_partner_vals_changed(fact, same), {})
         self.assertEqual(_meli_partner_vals_changed(fact, dict(same, zip='44110')), {'zip': '44110'})

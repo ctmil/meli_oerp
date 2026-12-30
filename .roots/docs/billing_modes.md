@@ -76,7 +76,7 @@ Partner buyer (type=contact)
   meli_buyer_id = "123456"
 
 Partner fiscal A (type=invoice, sin parent_id)
-  vat = "20-28136731-9"
+  vat = "20-12345678-6"
   meli_buyer_partner_id = buyer.id    <-- vínculo sin jerarquía
 
 Partner fiscal B (type=invoice, sin parent_id)

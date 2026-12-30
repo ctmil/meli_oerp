@@ -18,7 +18,7 @@ from odoo.tools import mute_logger
 
 OID = 9000000000044401
 RFC_RESICO = 'PEPJ920901AB1'
-RFC_PFAE = 'ROLC590924TD1'
+RFC_PFAE = 'PELJ850505AB2'
 XAXX = 'XAXX010101000'
 
 
@@ -114,7 +114,7 @@ class TestMeli26444CfdiPartnerRfc(common.TransactionCase):
 
     def test_02_rfc_pfae_g01(self):
         self._need_mx()
-        so = self._so(OID + 1, _bi(RFC_PFAE, '612', 'G01', name='Carlos', last='Rojo Lopez'), 944402)
+        so = self._so(OID + 1, _bi(RFC_PFAE, '612', 'G01', name='Juan', last='Perez Lopez'), 944402)
         self.assertEqual(so.partner_invoice_id.vat, RFC_PFAE)
         if self.mx_fields:
             self.assertEqual(self._usage(so), 'G01')
