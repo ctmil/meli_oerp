@@ -6,7 +6,7 @@
         <field name="name">Meli Error</field>
         <field name="email_from">{{ object.email or '' }}</field>
         <field name="email_to">{{ object.email or '' }}</field>
-        <field name="lang">{{ object.partner_id.lang or '' }}</field>
+        <field name="lang">{{ ctx.get('meli_lang') or object.partner_id.lang or '' }}</field>
         <field name="subject">MercadoLibre disconnected: {{ ctx.get('account_name') or object.name or '' }}</field>
         <!--<field name="model_id" ref="base.model_ir_cron"/>-->
         <field name="model_id" ref="account.model_res_company"/>
