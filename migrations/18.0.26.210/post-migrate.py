@@ -8,6 +8,7 @@ Idempotente: sólo toca compañías que quedaron con la URL oficial (o vacía) y
 Un valor viejo inválido (p. ej. sin https://, que requests ya rechazaba) se informa y queda la oficial.
 """
 import logging
+import re
 
 _logger = logging.getLogger(__name__)
 
@@ -20,7 +21,16 @@ def _column_exists(cr, table, column):
     return bool(cr.fetchone())
 
 
+def _already_applied(version):
+    """Al cambiar de versión de Odoo (18.0.26.480 -> 19.0.26.x) Odoo repite todas las migraciones de la serie nueva.
+    Si la base ya pasó por 26.210, manda la dirección que tiene hoy la compañía: no se vuelve a copiar el proxy."""
+    tail = tuple(int(x) for x in re.findall(r'\d+', version or '')[2:])
+    return tail >= (26, 210)
+
+
 def migrate(cr, version):
+    if _already_applied(version):
+        return
     if not _column_exists(cr, 'res_company', 'mercadolibre_http_proxy') \
             or not _column_exists(cr, 'res_company', 'meli_api_url'):
         return
