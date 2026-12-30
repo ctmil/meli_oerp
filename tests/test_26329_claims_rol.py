@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""26.329 (caso-K09 cliente C, bus 2026-09-25T11:30:34Z): cron_sync_claims traia reclamos donde la cuenta es
+"""26.329 (caso-K09 cliente C): cron_sync_claims traia reclamos donde la cuenta es
 COMPRADORA (complainant): 403 en el detalle + ERROR por corrida + reclamo ajeno. Sin red."""
 from unittest.mock import patch
 
