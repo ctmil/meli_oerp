@@ -17,6 +17,10 @@
                     <notebook>
                         <page string="MercadoLibre">
                           <field name="mercadolibre_state"/>
+                          <div class="alert alert-danger" role="alert" invisible="not meli_disconnected_since">
+                            Sin conexión con MercadoLibre desde <field name="meli_disconnected_since" readonly="1" class="oe_inline"/>.
+                            No se importan ventas ni se actualizan el stock y los precios. Para reconectar, use «Iniciar sesión».
+                          </div>
                           <div class="oe_button_box btn-group" name="button_box_mel" style="width: auto;">
 
                             <button name='meli_login' type="object"
@@ -90,6 +94,7 @@
               								<field name="mercadolibre_code" invisible="0" groups="base.group_no_one" />
               								<field name="meli_api_url" groups="base.group_system" />
                               <field name="mercadolibre_cron_refresh" invisible="0"/>
+                              <field name="meli_disconnect_email" placeholder="ventas@miempresa.com"/>
                               <field name="mercadolibre_cron_mail" invisible="0"/>
                             </group>
                             <group string="Configuración básica" col="2">

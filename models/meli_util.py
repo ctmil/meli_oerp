@@ -1605,18 +1605,19 @@ class MeliUtil(models.AbstractModel):
     def _meli_notify_disconnected(self, record, company, disconnected, message, enabled=True, email_to=None):
         """Registra desde cuándo `record` (compañía o cuenta) está sin sesión de ML y lo avisa por correo UNA vez.
 
-        Destinatario: `email_to` (el de la cuenta) o, si no hay, el correo de la compañía cuando ésta tiene
+        Destinatario: `email_to` (el de la cuenta), el de la compañía o, si no hay, el correo general de ésta cuando tiene
         elegida la plantilla. Sin ninguno de los dos sólo queda registrada la fecha.
 
         get_new_instance corre en cada tarea y en cada llamada: el correo sale recién cuando la cuenta lleva
         una hora sin conexión (un corte breve no avisa) y no se repite hasta que se recupere. Va por la cola
         de correo, sin hablar con el servidor de correo dentro de esta transacción. Nunca rompe la llamada.
         """
+        # en un formulario a medio editar el registro es virtual: se trabaja sobre el guardado
+        record = record._origin.sudo()
         if not record:
             return False
-        record = record.sudo()
-        company = company.sudo()
-        email_to = (email_to or '').strip()
+        company = company._origin.sudo()
+        email_to = (email_to or company.meli_disconnect_email or '').strip()
         template = company.mercadolibre_cron_mail
         if email_to and not template:
             template = self.env.ref('meli_oerp.meli_cron_error_mailer', raise_if_not_found=False)

@@ -516,6 +516,9 @@ class res_company(models.Model):
         return super().create(vals_list)
 
     def write(self, vals):
+        if vals.get('mercadolibre_access_token') and 'meli_disconnected_since' not in vals:
+            # hay sesión nueva: el cartel de desconectado se va en el momento
+            vals = dict(vals, meli_disconnected_since=False, meli_disconnected_notified=False)
         if 'meli_api_url' not in vals:
             return super().write(vals)
         from .meli_util import meli_proxy_audit, _meli_url_parts
@@ -533,6 +536,9 @@ class res_company(models.Model):
         return res
 
     mercadolibre_cron_refresh = fields.Boolean(string='Keep alive',help='Cron Automatic Token Refresh for keeping ML connection alive.')
+    meli_disconnect_email = fields.Char(string="Avisar desconexión a", copy=False,
+        help="Correo al que avisar cuando MercadoLibre lleve una hora desconectado. "
+             "Se avisa una vez por desconexión. Para varios destinatarios, separarlos con comas.")
     meli_disconnected_since = fields.Datetime(string="Desconectada de MercadoLibre desde", readonly=True, copy=False)
     meli_disconnected_notified = fields.Boolean(string="Desconexión avisada por correo", readonly=True, copy=False)
     mercadolibre_cron_mail = fields.Many2one(

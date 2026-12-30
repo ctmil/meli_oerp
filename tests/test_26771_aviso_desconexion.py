@@ -89,3 +89,19 @@ class TestAvisoDesconexion(TransactionCase):
         self.assertFalse(self.company.meli_disconnected_notified, "se reintenta en la próxima")
         self._call(True)
         self.assertEqual(len(self._mails()), 1)
+
+    def test_g_correo_de_la_compania_y_sesion_nueva(self):
+        self.company.write({'mercadolibre_cron_mail': False, 'meli_disconnect_email': 'avisos@example.com'})
+        self._hace(hours=2)
+        self._call(True)
+        self.assertEqual(len(self._mails()), 1)
+        self.company.write({'mercadolibre_access_token': 'APP_USR-nuevo'})
+        self.assertFalse(self.company.meli_disconnected_since)
+        self.assertFalse(self.company.meli_disconnected_notified)
+
+    def test_h_formulario_a_medio_editar(self):
+        virtual = self.env['res.company'].new(origin=self.company)
+        self.util._meli_notify_disconnected(virtual, virtual, True, 'invalid_token')
+        self.assertTrue(self.company.meli_disconnected_since, "se registra en la compañía guardada")
+        nueva = self.env['res.company'].new({'name': 'Nueva'})
+        self.assertFalse(self.util._meli_notify_disconnected(nueva, nueva, True, 'x'))
