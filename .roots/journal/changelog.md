@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 16.0.26.780 — 2026-12-31
+- release de flota 26.780 (sin cambios propios)
+
 ## 16.0.26.779 — 2026-12-31
 - subir una imagen o un archivo: si falla la red, el registro y el error no incluyen la clave de acceso en ninguna variante
 
