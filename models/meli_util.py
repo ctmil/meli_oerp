@@ -1015,8 +1015,9 @@ class MeliApiNoSDK:
             self.rjson = self.response
 
         except requests.RequestException as e:
-            _logger.warning("UPLOAD %s error: %s", path, str(e))
-            self.rjson = {"error": str(e)}
+            from .meli_secrets import meli_scrub_secrets  # aquí y no arriba: ese archivo hereda modelos que se cargan después
+            _logger.warning("UPLOAD %s error: %s", path, meli_scrub_secrets(str(e)))
+            self.rjson = {"error": meli_scrub_secrets(str(e))}
             self.response = self.rjson
 
         return self
@@ -1045,8 +1046,9 @@ class MeliApiNoSDK:
             self.rjson = self.response
 
         except requests.RequestException as e:
-            _logger.warning("UPLOADFILES %s error: %s", path, str(e))
-            self.rjson = {"error": str(e)}
+            from .meli_secrets import meli_scrub_secrets  # aquí y no arriba: ese archivo hereda modelos que se cargan después
+            _logger.warning("UPLOADFILES %s error: %s", path, meli_scrub_secrets(str(e)))
+            self.rjson = {"error": meli_scrub_secrets(str(e))}
             self.response = self.rjson
 
         return self
@@ -1436,7 +1438,8 @@ if _versions.MELI_SDK_AVAILABLE and _meli_sdk and _ApiClient:
                 self.response = requests.post(uri, files=files, params={}, headers=headers)
                 self.rjson = self.response.json()
             except Exception as e:
-                self.rjson = {"error": str(e)}
+                from .meli_secrets import meli_scrub_secrets
+                self.rjson = {"error": meli_scrub_secrets(str(e))}
             return self
 
         def auth_url(self, redirect_URI=None):
