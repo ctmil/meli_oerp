@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 19.0.26.776 — 2026-12-31
+- release de flota 26.776 (sin cambios propios)
+
 ## 19.0.26.775 — 2026-12-30
 - al pasar a otra versión de Odoo se conserva la dirección de la API elegida: no se vuelve a copiar el proxy anterior
 
