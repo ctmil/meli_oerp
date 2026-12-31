@@ -61,3 +61,13 @@ class TestMeli26777ErrorSinClave(common.TransactionCase):
             client.upload(me, '/pictures', {}, {'access_token': TOKEN})
         self.assertIn('Max retries exceeded', me.rjson['error'])
         self.assertNotIn(TOKEN, me.rjson['error'])
+
+    def test_subida_sin_el_sdk(self):
+        me = types.SimpleNamespace(_abs_url=lambda path: 'https://example.com' + path)
+        me._session = types.SimpleNamespace(post=lambda url, **kw: _down(url, 'access_token=' + TOKEN))
+        for name in ('upload', 'uploadfiles'):
+            with self.assertLogs('odoo.addons.meli_oerp.models.meli_util', 'WARNING') as logs:
+                getattr(meli_util.MeliApiNoSDK, name)(me, '/pictures', {}, {'access_token': TOKEN})
+            text = '%s %s' % (me.rjson['error'], '\n'.join(logs.output))
+            self.assertIn('Max retries exceeded', text)
+            self.assertNotIn(TOKEN, text)
