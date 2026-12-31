@@ -92,3 +92,4 @@ from . import test_latam_document_20
 from . import test_seller_company_country
 from . import test_k13_cupon_pack
 from . import test_26771_aviso_desconexion
+from . import test_26777_error_sin_clave

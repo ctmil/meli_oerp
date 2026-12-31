@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 20.0.26.777 — 2026-12-31
+- si falla la red al consultar un pago o subir una imagen, el registro y el error ya no incluyen la clave de acceso
+
 ## 20.0.26.776 — 2026-12-31
 - release de flota 26.776 (sin cambios propios)
 

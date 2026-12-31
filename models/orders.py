@@ -8618,7 +8618,8 @@ class mercadolibre_orders(models.Model):
                 try:
                     mp_response = requests.get( mp_payment_url, params=urlencode(params), headers=headers, timeout=10 )
                 except requests.exceptions.RequestException as e:
-                    _logger.warning("MELI: Could not fetch payment details from MercadoPago API (order will continue): %s", str(e))
+                    from .meli_secrets import meli_scrub_secrets  # aquí y no arriba: ese archivo hereda modelos que se cargan después
+                    _logger.warning("MELI: Could not fetch payment details from MercadoPago API (order will continue): %s", meli_scrub_secrets(str(e)))
 
                 if (mp_response):
                     payment_fields["full_payment"] = mp_response.json()
@@ -9866,7 +9867,8 @@ class mercadolibre_orders(models.Model):
                         url, params=urlencode({'access_token': _meli.access_token}),
                         headers={'Accept': 'application/json', 'User-Agent': 'Odoo'}, timeout=10)
                 except Exception as e:
-                    _logger.warning("MELI _ensure_payment_shipping_amounts: re-consulta MP del pago %s falló: %s", pay.payment_id, e)
+                    from .meli_secrets import meli_scrub_secrets  # aquí y no arriba: ese archivo hereda modelos que se cargan después
+                    _logger.warning("MELI _ensure_payment_shipping_amounts: re-consulta MP del pago %s falló: %s", pay.payment_id, meli_scrub_secrets(str(e)))
                     continue
                 if resp is not None and resp.ok:
                     try:

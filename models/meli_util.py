@@ -1424,7 +1424,8 @@ if _versions.MELI_SDK_AVAILABLE and _meli_sdk and _ApiClient:
                 self.response = requests.post(uri, files=files, params=urlencode({"access_token": atok}), headers={})
                 self.rjson = self.response.json()
             except Exception as e:
-                self.rjson = {"error": str(e)}
+                from .meli_secrets import meli_scrub_secrets  # aquí y no arriba: ese archivo hereda modelos que se cargan después
+                self.rjson = {"error": meli_scrub_secrets(str(e))}
             return self
 
         def uploadfiles(self, path, files, params={}):
