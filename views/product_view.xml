@@ -590,7 +590,7 @@
               <!--filter string="Producteca"
     						domain="['|',('producteca_tmpl_bindings', '!=', False),('producteca_var_bindings', '!=', False)]"
     						name="producteca_filter" /-->
-              <!--filter string="Compania TownConnection"
+              <!--filter string="Compania"
     						domain="[('company_id','=',1)]"
     						name="producteca_compania_town" /-->
               <filter string="Agrupar por Lista"
