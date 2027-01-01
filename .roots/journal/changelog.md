@@ -1,5 +1,8 @@
 # meli_oerp - Changelog
 
+## 18.0.27.2 — 2027-01-01
+- release de flota 27.2 (sin cambios propios)
+
 ## 18.0.27.1 — 2027-01-01
 - release de flota 27.1 (sin cambios propios)
 
